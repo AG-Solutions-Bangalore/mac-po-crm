@@ -1,0 +1,349 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { SearchableSelect } from '@/components/ui/searchable-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  getApiErrorMessage,
+  getApiMessage,
+  isApiSuccess,
+} from '@/lib/api-response'
+import type { VendorRecord } from '@/types/vendor'
+import { normalizeVendorStatus } from '../api/vendorApi'
+import {
+  useCreateVendorMutation,
+  useStatesQuery,
+  useUpdateVendorMutation,
+  useVendorDetailQuery,
+} from '../hooks/useVendors'
+
+interface VendorFormDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  vendor?: VendorRecord | null
+}
+
+interface VendorFormState {
+  vendor_name: string
+  vendor_gst: string
+  vendor_address: string
+  vendor_state: string
+  vendor_contact_name: string
+  vendor_contact_mobile: string
+  vendor_contact_alternate_mobile: string
+  vendor_status: 'Active' | 'Inactive'
+}
+
+const EMPTY_FORM: VendorFormState = {
+  vendor_name: '',
+  vendor_gst: '',
+  vendor_address: '',
+  vendor_state: '',
+  vendor_contact_name: '',
+  vendor_contact_mobile: '',
+  vendor_contact_alternate_mobile: '',
+  vendor_status: 'Active',
+}
+
+function toFormState(vendor?: VendorRecord | null): VendorFormState {
+  if (!vendor) return EMPTY_FORM
+  return {
+    vendor_name: vendor.vendor_name ?? '',
+    vendor_gst: vendor.vendor_gst ?? '',
+    vendor_address: vendor.vendor_address ?? '',
+    vendor_state: vendor.vendor_state ?? '',
+    vendor_contact_name: vendor.vendor_contact_name ?? '',
+    vendor_contact_mobile: vendor.vendor_contact_mobile ?? '',
+    vendor_contact_alternate_mobile:
+      vendor.vendor_contact_alternate_mobile ?? '',
+    vendor_status: normalizeVendorStatus(vendor.vendor_status),
+  }
+}
+
+export function VendorFormDialog({
+  open,
+  onOpenChange,
+  vendor,
+}: VendorFormDialogProps) {
+  const isEdit = Boolean(vendor?.id)
+  const [form, setForm] = useState<VendorFormState>(() => toFormState(vendor))
+
+  const { data: states = [], isLoading: statesLoading } = useStatesQuery()
+  const { data: detail, isFetching: detailFetching } = useVendorDetailQuery(
+    open && isEdit ? (vendor?.id ?? null) : null,
+  )
+
+  const createMutation = useCreateVendorMutation()
+  const updateMutation = useUpdateVendorMutation()
+  const isSubmitting = createMutation.isPending || updateMutation.isPending
+
+  useEffect(() => {
+    if (!open) return
+    setForm(toFormState(detail ?? vendor))
+  }, [open, vendor, detail])
+
+  const updateField = <K extends keyof VendorFormState>(
+    key: K,
+    value: VendorFormState[K],
+  ) => {
+    setForm((prev) => ({ ...prev, [key]: value }))
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (isSubmitting) return
+
+    const vendor_name = form.vendor_name.trim()
+    const vendor_state = form.vendor_state.trim()
+    const vendor_contact_mobile = form.vendor_contact_mobile.trim()
+
+    if (!vendor_name) {
+      toast.error('Vendor name is required.')
+      return
+    }
+    if (!vendor_state) {
+      toast.error('Vendor state is required.')
+      return
+    }
+    if (!vendor_contact_mobile) {
+      toast.error('Contact mobile is required.')
+      return
+    }
+
+    const basePayload = {
+      vendor_name,
+      vendor_gst: form.vendor_gst.trim(),
+      vendor_address: form.vendor_address.trim(),
+      vendor_state,
+      vendor_contact_name: form.vendor_contact_name.trim(),
+      vendor_contact_mobile,
+      vendor_contact_alternate_mobile:
+        form.vendor_contact_alternate_mobile.trim(),
+    }
+
+    try {
+      if (isEdit && vendor?.id !== undefined) {
+        const res = await updateMutation.mutateAsync({
+          id: vendor.id,
+          payload: {
+            ...basePayload,
+            vendor_status: form.vendor_status,
+          },
+        })
+        if (!isApiSuccess(res)) {
+          toast.error(getApiMessage(res, 'Failed to update vendor.'))
+          return
+        }
+        toast.success(getApiMessage(res, 'Vendor updated successfully.'))
+      } else {
+        const res = await createMutation.mutateAsync(basePayload)
+        if (!isApiSuccess(res)) {
+          toast.error(getApiMessage(res, 'Failed to create vendor.'))
+          return
+        }
+        toast.success(getApiMessage(res, 'Vendor created successfully.'))
+      }
+      onOpenChange(false)
+    } catch (error: unknown) {
+      toast.error(
+        getApiErrorMessage(
+          error,
+          isEdit ? 'Failed to update vendor.' : 'Failed to create vendor.',
+        ),
+      )
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !isSubmitting && onOpenChange(next)}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{isEdit ? 'Edit Vendor' : 'Add Vendor'}</DialogTitle>
+          <DialogDescription>
+            {isEdit
+              ? 'Update vendor profile, contact details, and status.'
+              : 'Enter vendor details to add them to your directory.'}
+          </DialogDescription>
+        </DialogHeader>
+
+        {isEdit && detailFetching && !detail ? (
+          <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
+            <Loader2 className="mr-2 size-4 animate-spin" />
+            Loading vendor details...
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="vendor_name">
+                  Vendor Name <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="vendor_name"
+                  value={form.vendor_name}
+                  onChange={(e) => updateField('vendor_name', e.target.value)}
+                  placeholder="Enter vendor name"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="vendor_gst">GST Number</Label>
+                <Input
+                  id="vendor_gst"
+                  value={form.vendor_gst}
+                  onChange={(e) =>
+                    updateField('vendor_gst', e.target.value.toUpperCase())
+                  }
+                  placeholder="e.g. 27ABCDE1234F1Z5"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>
+                  State <span className="text-destructive">*</span>
+                </Label>
+                <SearchableSelect
+                  items={states}
+                  value={form.vendor_state}
+                  onValueChange={(val) => updateField('vendor_state', val ?? '')}
+                  placeholder={statesLoading ? 'Loading states...' : 'Select state'}
+                  searchPlaceholder="Search state..."
+                  emptyText="No states found"
+                  disabled={statesLoading}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="vendor_contact_name">Contact Person</Label>
+                <Input
+                  id="vendor_contact_name"
+                  value={form.vendor_contact_name}
+                  onChange={(e) =>
+                    updateField('vendor_contact_name', e.target.value)
+                  }
+                  placeholder="Enter contact person name"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="vendor_contact_mobile">
+                  Contact Mobile <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="vendor_contact_mobile"
+                  type="tel"
+                  value={form.vendor_contact_mobile}
+                  onChange={(e) =>
+                    updateField('vendor_contact_mobile', e.target.value)
+                  }
+                  placeholder="Enter mobile number"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="vendor_contact_alternate_mobile">
+                  Alternate Mobile
+                </Label>
+                <Input
+                  id="vendor_contact_alternate_mobile"
+                  type="tel"
+                  value={form.vendor_contact_alternate_mobile}
+                  onChange={(e) =>
+                    updateField(
+                      'vendor_contact_alternate_mobile',
+                      e.target.value,
+                    )
+                  }
+                  placeholder="Enter alternate mobile"
+                />
+              </div>
+
+              {isEdit ? (
+                <div className="space-y-1.5">
+                  <Label>Status</Label>
+                  <Select
+                    value={form.vendor_status}
+                    onValueChange={(val) =>
+                      updateField(
+                        'vendor_status',
+                        val === 'Inactive' ? 'Inactive' : 'Active',
+                      )
+                    }
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Active">Active</SelectItem>
+                      <SelectItem value="Inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : null}
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="vendor_address">Address</Label>
+                <Textarea
+                  id="vendor_address"
+                  value={form.vendor_address}
+                  onChange={(e) =>
+                    updateField('vendor_address', e.target.value)
+                  }
+                  placeholder="Enter full vendor address"
+                  rows={3}
+                />
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="bg-brand-gradient gap-2 text-white hover:opacity-95"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    {isEdit ? 'Updating...' : 'Creating...'}
+                  </>
+                ) : isEdit ? (
+                  'Save Changes'
+                ) : (
+                  'Create Vendor'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
