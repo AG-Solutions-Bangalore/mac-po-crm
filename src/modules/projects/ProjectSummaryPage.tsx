@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Building2,
   Calendar,
+  ClipboardPlus,
   Loader2,
   Mail,
   Package,
@@ -40,12 +41,20 @@ function splitTags(value?: string | null): string[] {
     .filter(Boolean)
 }
 
-function groupProductsByName(subs: ProjectSubItem[] = []) {
-  const grouped = new Map<string, number>()
+export interface SummaryProductItem {
+  product_id: number | string
+  product_name: string
+  quantity: number
+}
+
+function groupProductsByName(subs: ProjectSubItem[] = []): SummaryProductItem[] {
+  const grouped = new Map<string, SummaryProductItem>()
 
   for (const item of subs) {
     const rawName = String(item?.product_name ?? '').trim()
     const productName = rawName || '—'
+    const productId = item?.quotation_sub_product_id ?? productName
+    const key = String(productId)
     const qty =
       Number(
         item?.quotation_sub_quantity ??
@@ -54,13 +63,19 @@ function groupProductsByName(subs: ProjectSubItem[] = []) {
           item?.quantity,
       ) || 0
 
-    grouped.set(productName, (grouped.get(productName) ?? 0) + qty)
+    const existing = grouped.get(key)
+    if (existing) {
+      existing.quantity += qty
+    } else {
+      grouped.set(key, {
+        product_id: productId,
+        product_name: productName,
+        quantity: qty,
+      })
+    }
   }
 
-  return Array.from(grouped.entries()).map(([product_name, quantity]) => ({
-    product_name,
-    quantity,
-  }))
+  return Array.from(grouped.values())
 }
 
 export function ProjectSummaryPage() {
@@ -105,15 +120,36 @@ export function ProjectSummaryPage() {
             : 'Product summary and project overview'
         }
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => navigate('/projects')}
-            className="gap-2"
-          >
-            <ArrowLeft className="size-4" />
-            Back to Projects
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate('/projects')}
+              className="gap-2"
+            >
+              <ArrowLeft className="size-4" />
+              Back to Projects
+            </Button>
+            {project ? (
+              <Button
+                type="button"
+                onClick={() =>
+                  navigate(id ? `/po/create?revId=${id}` : '/po/create', {
+                    state: {
+                      project_ref: project.quotation_ref ?? '',
+                      project_ref_rev: project.quotation_ref_rev ?? '',
+                      summaryProducts: productSummaryRows,
+                    },
+                  })
+                }
+                disabled={summaryQuery.isLoading}
+                className="bg-brand-gradient gap-2 text-white shadow-sm hover:opacity-95"
+              >
+                <ClipboardPlus className="size-4" />
+                Create PO
+              </Button>
+            ) : null}
+          </>
         }
       />
 

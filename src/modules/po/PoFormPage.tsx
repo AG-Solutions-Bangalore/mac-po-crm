@@ -1,0 +1,643 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import { ArrowLeft, Loader2, Save, Trash2 } from 'lucide-react'
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom'
+import { toast } from 'sonner'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { SearchableSelect } from '@/components/ui/searchable-select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  getApiErrorMessage,
+  getApiMessage,
+  isApiSuccess,
+} from '@/lib/api-response'
+import { useProjectSummaryQuery } from '@/modules/projects'
+import type { ProjectSubItem } from '@/types/project'
+import type { PoRecord, PoStatus } from '@/types/po'
+import { normalizePoStatus } from './api/poApi'
+import {
+  useActiveVendorsQuery,
+  useCreatePoMutation,
+  useDeletePoSubMutation,
+  usePoDetailQuery,
+  useUpdatePoMutation,
+} from './hooks/usePo'
+
+interface SummaryProductState {
+  product_id: number | string
+  product_name: string
+  quantity: number
+}
+
+interface PoFormLocationState {
+  project_ref?: string
+  project_ref_rev?: string
+  summaryProducts?: SummaryProductState[]
+}
+
+interface SubRowForm {
+  key: string
+  id?: number | string
+  po_sub_product_id: number | string
+  product_name: string
+  po_sub_qnty: number
+  po_sub_isOrder: boolean
+  po_sub_order_qnty: string
+  po_sub_status: string
+}
+
+function getTodayIso(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function buildRowsFromSummary(items: SummaryProductState[]): SubRowForm[] {
+  return items.map((item, idx) => ({
+    key: `summary-${item.product_id}-${idx}`,
+    po_sub_product_id: item.product_id,
+    product_name: item.product_name,
+    po_sub_qnty: Number(item.quantity) || 0,
+    po_sub_isOrder: true,
+    po_sub_order_qnty: String(Number(item.quantity) || 0),
+    po_sub_status: 'Pending',
+  }))
+}
+
+function buildRowsFromRevSubs(subs: ProjectSubItem[] = []): SubRowForm[] {
+  const grouped = new Map<string, SummaryProductState>()
+  for (const item of subs) {
+    const rawName = String(item?.product_name ?? '').trim()
+    const productName = rawName || '—'
+    const productId = item?.quotation_sub_product_id ?? productName
+    const key = String(productId)
+    const qty =
+      Number(
+        item?.quotation_sub_quantity ??
+          item?.project_sub_quantity ??
+          item?.sub_quantity ??
+          item?.quantity,
+      ) || 0
+    const existing = grouped.get(key)
+    if (existing) {
+      existing.quantity += qty
+    } else {
+      grouped.set(key, {
+        product_id: productId,
+        product_name: productName,
+        quantity: qty,
+      })
+    }
+  }
+  return buildRowsFromSummary(Array.from(grouped.values()))
+}
+
+function buildRowsFromPo(po: PoRecord): SubRowForm[] {
+  return (po.subs ?? []).map((sub, idx) => {
+    const isOrder =
+      sub.po_sub_isOrder === 1 ||
+      sub.po_sub_isOrder === true ||
+      String(sub.po_sub_isOrder) === '1'
+    return {
+      key: `sub-${sub.id ?? idx}`,
+      id: sub.id,
+      po_sub_product_id: sub.po_sub_product_id,
+      product_name: sub.product_name || `Product #${sub.po_sub_product_id}`,
+      po_sub_qnty: Number(sub.po_sub_qnty) || 0,
+      po_sub_isOrder: isOrder,
+      po_sub_order_qnty: String(sub.po_sub_order_qnty ?? 0),
+      po_sub_status: sub.po_sub_status || 'Pending',
+    }
+  })
+}
+
+interface PoFormInnerProps {
+  isEdit: boolean
+  poId?: string
+  initialDate: string
+  initialVendorId: string
+  initialRemarks: string
+  initialStatus: PoStatus
+  projectRef: string
+  projectRefRev: string
+  initialSubs: SubRowForm[]
+}
+
+function PoFormInner({
+  isEdit,
+  poId,
+  initialDate,
+  initialVendorId,
+  initialRemarks,
+  initialStatus,
+  projectRef,
+  projectRefRev,
+  initialSubs,
+}: PoFormInnerProps) {
+  const navigate = useNavigate()
+  const [poDate, setPoDate] = useState(initialDate)
+  const [vendorId, setVendorId] = useState(initialVendorId)
+  const [remarks, setRemarks] = useState(initialRemarks)
+  const [poStatus, setPoStatus] = useState<PoStatus>(initialStatus)
+  const [subs, setSubs] = useState<SubRowForm[]>(initialSubs)
+  const [deleteTarget, setDeleteTarget] = useState<SubRowForm | null>(null)
+
+  const { data: vendors = [], isLoading: vendorsLoading } =
+    useActiveVendorsQuery()
+  const createMutation = useCreatePoMutation()
+  const updateMutation = useUpdatePoMutation()
+  const deleteSubMutation = useDeletePoSubMutation()
+
+  const vendorOptions = useMemo(
+    () =>
+      vendors.map((v) => ({
+        value: String(v.id),
+        label: v.vendor_state
+          ? `${v.vendor_name} (${v.vendor_state})`
+          : v.vendor_name,
+      })),
+    [vendors],
+  )
+
+  const isSubmitting = createMutation.isPending || updateMutation.isPending
+
+  const updateRow = (key: string, patch: Partial<SubRowForm>) => {
+    setSubs((prev) =>
+      prev.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+    )
+  }
+
+  const handleConfirmDeleteSub = async () => {
+    if (!deleteTarget) return
+    if (deleteTarget.id === undefined) {
+      setSubs((prev) => prev.filter((r) => r.key !== deleteTarget.key))
+      setDeleteTarget(null)
+      return
+    }
+    try {
+      const res = await deleteSubMutation.mutateAsync(deleteTarget.id)
+      if (!isApiSuccess(res)) {
+        toast.error(getApiMessage(res, 'Failed to delete PO item.'))
+        return
+      }
+      toast.success(getApiMessage(res, 'PO item deleted successfully.'))
+      setSubs((prev) => prev.filter((r) => r.key !== deleteTarget.key))
+      setDeleteTarget(null)
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, 'Failed to delete PO item.'))
+    }
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (isSubmitting) return
+
+    if (!poDate.trim()) {
+      toast.error('PO date is required.')
+      return
+    }
+    if (!vendorId) {
+      toast.error('Please select a vendor.')
+      return
+    }
+    if (subs.length === 0) {
+      toast.error('At least one product item is required.')
+      return
+    }
+
+    for (const row of subs) {
+      const orderQty = Number(row.po_sub_order_qnty)
+      if (row.po_sub_isOrder && (!Number.isFinite(orderQty) || orderQty <= 0)) {
+        toast.error(`Enter a valid order quantity for ${row.product_name}.`)
+        return
+      }
+    }
+
+    try {
+      if (isEdit && poId) {
+        const res = await updateMutation.mutateAsync({
+          id: poId,
+          payload: {
+            po_date: poDate,
+            po_vendor_id: vendorId,
+            po_remarks: remarks.trim(),
+            po_status: poStatus,
+            subs: subs.map((row) => ({
+              ...(row.id !== undefined ? { id: row.id } : {}),
+              po_sub_product_id: row.po_sub_product_id,
+              po_sub_qnty: row.po_sub_qnty,
+              po_sub_isOrder: row.po_sub_isOrder ? 1 : 0,
+              po_sub_order_qnty: row.po_sub_isOrder
+                ? Number(row.po_sub_order_qnty) || 0
+                : Number(row.po_sub_order_qnty) || 0,
+              po_sub_status: row.po_sub_status,
+            })),
+          },
+        })
+        if (!isApiSuccess(res)) {
+          toast.error(getApiMessage(res, 'Failed to update PO.'))
+          return
+        }
+        toast.success(getApiMessage(res, 'PO updated successfully.'))
+        navigate(`/po/${poId}`)
+      } else {
+        const res = await createMutation.mutateAsync({
+          po_date: poDate,
+          project_ref: projectRef,
+          project_ref_rev: projectRefRev,
+          po_vendor_id: vendorId,
+          po_remarks: remarks.trim(),
+          subs: subs.map((row) => ({
+            po_sub_product_id: row.po_sub_product_id,
+            po_sub_qnty: row.po_sub_qnty,
+            po_sub_isOrder: row.po_sub_isOrder ? 1 : 0,
+            po_sub_order_qnty: Number(row.po_sub_order_qnty) || 0,
+          })),
+        })
+        if (!isApiSuccess(res)) {
+          toast.error(getApiMessage(res, 'Failed to create PO.'))
+          return
+        }
+        toast.success(getApiMessage(res, 'PO created successfully.'))
+        navigate('/po')
+      }
+    } catch (error: unknown) {
+      toast.error(
+        getApiErrorMessage(
+          error,
+          isEdit ? 'Failed to update PO.' : 'Failed to create PO.',
+        ),
+      )
+    }
+  }
+
+  return (
+    <>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle className="text-base font-semibold">
+              Purchase Order Details
+            </CardTitle>
+            <CardDescription>
+              {projectRef || projectRefRev
+                ? `Project Ref: ${projectRef || '—'} · Rev: ${projectRefRev || '—'}`
+                : 'Select vendor and enter purchase order information'}
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="po_date">
+                PO Date <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="po_date"
+                type="date"
+                value={poDate}
+                onChange={(e) => setPoDate(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>
+                Vendor <span className="text-destructive">*</span>
+              </Label>
+              <SearchableSelect
+                items={vendorOptions}
+                value={vendorId}
+                onValueChange={(val) => setVendorId(val ?? '')}
+                placeholder={
+                  vendorsLoading ? 'Loading vendors...' : 'Select active vendor'
+                }
+                searchPlaceholder="Search vendor..."
+                emptyText="No active vendors found"
+                disabled={vendorsLoading}
+              />
+            </div>
+
+            {isEdit ? (
+              <div className="space-y-1.5">
+                <Label>PO Status</Label>
+                <Select
+                  value={poStatus}
+                  onValueChange={(val) =>
+                    setPoStatus((val as PoStatus) ?? 'Pending')
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Pending">Pending</SelectItem>
+                    <SelectItem value="Received">Received</SelectItem>
+                    <SelectItem value="Cancel">Cancel</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label>Project Reference</Label>
+                <Input
+                  value={projectRefRev || projectRef || '—'}
+                  readOnly
+                  disabled
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
+              <Label htmlFor="po_remarks">Remarks</Label>
+              <Textarea
+                id="po_remarks"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="Enter any purchase order remarks or delivery instructions"
+                rows={2}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle className="text-base font-semibold">
+              Order Items ({subs.length})
+            </CardTitle>
+            <CardDescription>
+              Check the items to order and enter the order quantity
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+            {subs.length === 0 ? (
+              <div className="py-10 text-center text-sm text-muted-foreground">
+                No product items available. Go to a project summary and click
+                Create PO.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                      <TableHead className="w-16 text-center">Order</TableHead>
+                      <TableHead>Product Name</TableHead>
+                      <TableHead className="w-32 text-right">
+                        Summary Qty
+                      </TableHead>
+                      <TableHead className="w-40">Order Qty</TableHead>
+                      {isEdit ? (
+                        <>
+                          <TableHead className="w-32">Sub Status</TableHead>
+                          <TableHead className="w-20 text-right">
+                            Remove
+                          </TableHead>
+                        </>
+                      ) : null}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {subs.map((row) => (
+                      <TableRow key={row.key}>
+                        <TableCell className="text-center">
+                          <div className="flex justify-center">
+                            <Checkbox
+                              checked={row.po_sub_isOrder}
+                              onCheckedChange={(checked) =>
+                                updateRow(row.key, {
+                                  po_sub_isOrder: Boolean(checked),
+                                  po_sub_order_qnty: checked
+                                    ? row.po_sub_order_qnty === '0'
+                                      ? String(row.po_sub_qnty)
+                                      : row.po_sub_order_qnty
+                                    : '0',
+                                })
+                              }
+                              aria-label={`Order ${row.product_name}`}
+                            />
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-medium text-foreground">
+                          {row.product_name}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">
+                          {row.po_sub_qnty}
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            min={0}
+                            step="1"
+                            value={row.po_sub_order_qnty}
+                            onChange={(e) =>
+                              updateRow(row.key, {
+                                po_sub_order_qnty: e.target.value,
+                              })
+                            }
+                            disabled={!row.po_sub_isOrder}
+                            className="h-8 w-32 tabular-nums"
+                          />
+                        </TableCell>
+                        {isEdit ? (
+                          <>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {row.po_sub_status || 'Pending'}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setDeleteTarget(row)}
+                                className="text-destructive hover:text-destructive"
+                                aria-label={`Delete ${row.product_name}`}
+                              >
+                                <Trash2 className="size-4" />
+                              </Button>
+                            </TableCell>
+                          </>
+                        ) : null}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate(isEdit && poId ? `/po/${poId}` : -1 as never)}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting || subs.length === 0}
+                className="bg-brand-gradient gap-2 text-white hover:opacity-95"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    {isEdit ? 'Updating PO...' : 'Creating PO...'}
+                  </>
+                ) : (
+                  <>
+                    <Save className="size-4" />
+                    {isEdit ? 'Save Changes' : 'Create PO'}
+                  </>
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </form>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Remove PO Item"
+        description={`Are you sure you want to remove "${deleteTarget?.product_name}" from this purchase order?`}
+        confirmLabel="Remove"
+        isLoading={deleteSubMutation.isPending}
+        onConfirm={handleConfirmDeleteSub}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </>
+  )
+}
+
+export function PoFormPage() {
+  const { id } = useParams<{ id: string }>()
+  const isEdit = Boolean(id)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [searchParams] = useSearchParams()
+  const revId = searchParams.get('revId') ?? undefined
+
+  const state = (location.state as PoFormLocationState | null) ?? null
+  const poQuery = usePoDetailQuery(isEdit ? id : null)
+  const revQuery = useProjectSummaryQuery(
+    !isEdit && !state?.summaryProducts && revId ? revId : undefined,
+  )
+
+  const isLoading =
+    (isEdit && poQuery.isLoading) || (!isEdit && !state?.summaryProducts && revQuery.isLoading)
+
+  const po = poQuery.data
+  const projectRef =
+    (isEdit ? po?.project_ref : state?.project_ref ?? revQuery.data?.quotation_ref) ??
+    ''
+  const projectRefRev =
+    (isEdit
+      ? po?.project_ref_rev
+      : state?.project_ref_rev ?? revQuery.data?.quotation_ref_rev) ?? ''
+
+  const initialSubs = useMemo(() => {
+    if (isEdit) {
+      return po ? buildRowsFromPo(po) : []
+    }
+    if (state?.summaryProducts) {
+      return buildRowsFromSummary(state.summaryProducts)
+    }
+    if (revQuery.data?.subs) {
+      return buildRowsFromRevSubs(revQuery.data.subs)
+    }
+    return []
+  }, [isEdit, po, state?.summaryProducts, revQuery.data?.subs])
+
+  const formKey = isEdit
+    ? `edit-${po?.id ?? 'loading'}-${po?.subs?.length ?? 0}`
+    : `create-${revId ?? 'state'}-${initialSubs.length}`
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title={isEdit ? `Edit PO ${po?.po_ref || `#${id}`}` : 'Create PO'}
+        subtitle={
+          isEdit
+            ? 'Update purchase order details, status, and ordered quantities.'
+            : 'Create a purchase order from the project product summary.'
+        }
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate(isEdit && id ? `/po/${id}` : '/po')}
+            className="gap-2"
+          >
+            <ArrowLeft className="size-4" />
+            {isEdit ? 'Back to PO' : 'Back to PO List'}
+          </Button>
+        }
+      />
+
+      {isLoading ? (
+        <Card>
+          <CardContent className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
+            <Loader2 className="size-5 animate-spin text-primary" />
+            Loading purchase order...
+          </CardContent>
+        </Card>
+      ) : isEdit && !po ? (
+        <Card>
+          <CardContent className="py-16 text-center text-sm text-muted-foreground">
+            Purchase order could not be loaded.
+          </CardContent>
+        </Card>
+      ) : (
+        <PoFormInner
+          key={formKey}
+          isEdit={isEdit}
+          poId={id}
+          initialDate={isEdit ? po?.po_date || getTodayIso() : getTodayIso()}
+          initialVendorId={
+            isEdit
+              ? String(po?.po_vendor_id ?? po?.vendor_id ?? '')
+              : ''
+          }
+          initialRemarks={isEdit ? po?.po_remarks ?? '' : ''}
+          initialStatus={
+            isEdit
+              ? normalizePoStatus(po?.po_status ?? po?.status)
+              : 'Pending'
+          }
+          projectRef={projectRef}
+          projectRefRev={projectRefRev}
+          initialSubs={initialSubs}
+        />
+      )}
+    </div>
+  )
+}

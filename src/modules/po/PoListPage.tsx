@@ -3,14 +3,26 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Eye,
   Loader2,
+  PackageCheck,
+  Pencil,
   RefreshCw,
   Search,
 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -19,61 +31,42 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  getApiErrorMessage,
+  getApiMessage,
+  isApiSuccess,
+} from '@/lib/api-response'
 import { cn } from '@/lib/utils'
-import { usePoListQuery } from './hooks/usePo'
+import type { PoStatus } from '@/types/po'
+import { normalizePoStatus } from './api/poApi'
+import { PoReceiveDialog } from './components/PoReceiveDialog'
+import { usePoListQuery, useUpdatePoStatusMutation } from './hooks/usePo'
 
-function formatAmount(amount: string | number | null | undefined): string {
-  if (amount === undefined || amount === null || amount === '') return '—'
-  const numeric = Number(amount)
-  if (!Number.isFinite(numeric)) return String(amount)
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 2,
-  }).format(numeric)
-}
-
-function PoStatusBadge({ status }: { status?: string | null }) {
-  const label = status?.trim() || 'Pending'
-  const lower = label.toLowerCase()
-  const isApproved =
-    lower === 'approved' || lower === 'complete' || lower === 'completed'
-  const isCanceled = lower === 'cancelled' || lower === 'canceled'
-
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-        isApproved
-          ? 'bg-status-approved-bg text-status-approved'
-          : isCanceled
-            ? 'bg-status-canceled-bg text-status-canceled'
-            : 'bg-status-pending-bg text-status-pending',
-      )}
-    >
-      <span
-        className={cn(
-          'size-1.5 rounded-full',
-          isApproved
-            ? 'bg-status-approved'
-            : isCanceled
-              ? 'bg-status-canceled'
-              : 'bg-status-pending',
-        )}
-      />
-      {label}
-    </span>
-  )
+function getStatusSelectClass(status: PoStatus): string {
+  if (status === 'Received') {
+    return 'border-status-approved/30 bg-status-approved-bg text-status-approved'
+  }
+  if (status === 'Cancel') {
+    return 'border-status-canceled/30 bg-status-canceled-bg text-status-canceled'
+  }
+  return 'border-status-pending/30 bg-status-pending-bg text-status-pending'
 }
 
 export function PoListPage() {
+  const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [receivePoId, setReceivePoId] = useState<string | number | null>(null)
+  const [receiveOpen, setReceiveOpen] = useState(false)
+  const [updatingStatusId, setUpdatingStatusId] = useState<
+    string | number | null
+  >(null)
 
   const { data, isLoading, isFetching, isError, refetch } = usePoListQuery({
     page,
     search,
   })
+  const statusMutation = useUpdatePoStatusMutation()
 
   const filteredItems = useMemo(() => {
     const items = data?.items ?? []
@@ -85,6 +78,8 @@ export function PoListPage() {
         item.po_ref,
         item.po_no,
         item.vendor_name,
+        item.project_ref,
+        item.project_ref_rev,
         item.quotation_ref,
         item.project_name,
         item.po_status,
@@ -94,6 +89,28 @@ export function PoListPage() {
         .some((field) => String(field).toLowerCase().includes(q)),
     )
   }, [data?.items, search])
+
+  const handleStatusChange = async (
+    poId: string | number,
+    nextStatus: PoStatus,
+  ) => {
+    setUpdatingStatusId(poId)
+    try {
+      const res = await statusMutation.mutateAsync({
+        id: poId,
+        payload: { po_status: nextStatus },
+      })
+      if (!isApiSuccess(res)) {
+        toast.error(getApiMessage(res, 'Failed to update PO status.'))
+        return
+      }
+      toast.success(getApiMessage(res, `PO status updated to ${nextStatus}.`))
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, 'Failed to update PO status.'))
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
 
   const totalCount = data?.total ?? filteredItems.length
   const currentPage = data?.currentPage ?? 1
@@ -163,7 +180,7 @@ export function PoListPage() {
                 <p className="mt-1 text-xs text-muted-foreground">
                   {search.trim()
                     ? 'Try adjusting your search query.'
-                    : 'Purchase orders will appear here once created.'}
+                    : 'Create a purchase order from any project summary.'}
                 </p>
               </div>
             </div>
@@ -176,34 +193,109 @@ export function PoListPage() {
                       <TableHead>PO Ref</TableHead>
                       <TableHead>Date</TableHead>
                       <TableHead>Vendor</TableHead>
-                      <TableHead>Project</TableHead>
-                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead>Project Ref</TableHead>
                       <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredItems.map((po) => (
-                      <TableRow key={po.id}>
-                        <TableCell className="font-medium text-foreground">
-                          {po.po_ref || po.po_no || `#${po.id}`}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {po.po_date || '—'}
-                        </TableCell>
-                        <TableCell className="text-sm text-foreground">
-                          {po.vendor_name || '—'}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {po.quotation_ref || po.project_name || '—'}
-                        </TableCell>
-                        <TableCell className="text-right font-medium tabular-nums text-foreground">
-                          {formatAmount(po.po_amount ?? po.total_amount)}
-                        </TableCell>
-                        <TableCell>
-                          <PoStatusBadge status={po.po_status ?? po.status} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {filteredItems.map((po) => {
+                      const status = normalizePoStatus(
+                        po.po_status ?? po.status,
+                      )
+                      return (
+                        <TableRow
+                          key={po.id}
+                          onClick={() => navigate(`/po/${po.id}`)}
+                          className="cursor-pointer"
+                        >
+                          <TableCell className="font-medium text-foreground">
+                            {po.po_ref || po.po_no || `#${po.id}`}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {po.po_date || '—'}
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            {po.vendor_name || '—'}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {po.project_ref_rev ||
+                              po.project_ref ||
+                              po.quotation_ref ||
+                              po.project_name ||
+                              '—'}
+                          </TableCell>
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <Select
+                              value={status}
+                              onValueChange={(val) =>
+                                handleStatusChange(
+                                  po.id,
+                                  (val as PoStatus) ?? 'Pending',
+                                )
+                              }
+                              disabled={updatingStatusId === po.id}
+                            >
+                              <SelectTrigger
+                                className={cn(
+                                  'h-7 w-[115px] rounded-full text-xs font-semibold',
+                                  getStatusSelectClass(status),
+                                )}
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="Pending">Pending</SelectItem>
+                                <SelectItem value="Received">
+                                  Received
+                                </SelectItem>
+                                <SelectItem value="Cancel">Cancel</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+                          <TableCell
+                            className="text-right"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => navigate(`/po/${po.id}`)}
+                                aria-label={`View PO ${po.po_ref || po.id}`}
+                                title="View PO"
+                              >
+                                <Eye className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => navigate(`/po/${po.id}/edit`)}
+                                aria-label={`Edit PO ${po.po_ref || po.id}`}
+                                title="Edit PO"
+                              >
+                                <Pencil className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setReceivePoId(po.id)
+                                  setReceiveOpen(true)
+                                }}
+                                aria-label={`Update received for PO ${po.po_ref || po.id}`}
+                                title="Update received"
+                              >
+                                <PackageCheck className="size-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
@@ -253,6 +345,12 @@ export function PoListPage() {
           )}
         </CardContent>
       </Card>
+
+      <PoReceiveDialog
+        poId={receivePoId}
+        open={receiveOpen}
+        onOpenChange={setReceiveOpen}
+      />
     </div>
   )
 }

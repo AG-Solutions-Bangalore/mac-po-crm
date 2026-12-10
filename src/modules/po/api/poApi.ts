@@ -1,8 +1,14 @@
 import { apiClient } from '@/lib/api-client'
 import type {
+  ActiveVendorOption,
+  CreatePoPayload,
   PaginatedPoResponse,
   PoQueryParams,
   PoRecord,
+  PoStatus,
+  UpdatePoPayload,
+  UpdatePoReceivedPayload,
+  UpdatePoStatusPayload,
 } from '@/types/po'
 
 function extractArray<T>(payload: unknown, keys: string[] = ['data']): T[] {
@@ -53,7 +59,28 @@ function extractPaginatedPo(payload: unknown): PaginatedPoResponse {
   }
 }
 
+function extractItem<T>(payload: unknown): T | null {
+  if (!payload || typeof payload !== 'object') return null
+  const obj = payload as Record<string, unknown>
+  if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)) {
+    return obj.data as T
+  }
+  return payload as T
+}
+
+export function normalizePoStatus(status: unknown): PoStatus {
+  const normalized = String(status ?? '').trim().toLowerCase()
+  if (normalized === 'received') return 'Received'
+  if (normalized === 'cancel' || normalized === 'cancelled') return 'Cancel'
+  return 'Pending'
+}
+
 export const poApi = {
+  getActiveVendors: async (): Promise<ActiveVendorOption[]> => {
+    const res = await apiClient.get('/activeVendors')
+    return extractArray<ActiveVendorOption>(res.data, ['data', 'vendors'])
+  },
+
   getPoList: async (
     params: PoQueryParams = {},
   ): Promise<PaginatedPoResponse> => {
@@ -64,5 +91,41 @@ export const poApi = {
 
     const res = await apiClient.get('/po', { params: query })
     return extractPaginatedPo(res.data)
+  },
+
+  getPoById: async (id: string | number): Promise<PoRecord | null> => {
+    const res = await apiClient.get(`/po/${id}`)
+    return extractItem<PoRecord>(res.data)
+  },
+
+  createPo: async (payload: CreatePoPayload) => {
+    const res = await apiClient.post('/po', payload)
+    return res.data
+  },
+
+  updatePo: async (id: string | number, payload: UpdatePoPayload) => {
+    const res = await apiClient.put(`/po/${id}`, payload)
+    return res.data
+  },
+
+  updatePoStatus: async (
+    id: string | number,
+    payload: UpdatePoStatusPayload,
+  ) => {
+    const res = await apiClient.patch(`/pos/${id}/status`, payload)
+    return res.data
+  },
+
+  deletePoSub: async (id: string | number) => {
+    const res = await apiClient.delete(`/po-sub/${id}`)
+    return res.data
+  },
+
+  updatePoReceived: async (
+    id: string | number,
+    payload: UpdatePoReceivedPayload,
+  ) => {
+    const res = await apiClient.put(`/updatePOReceived/${id}`, payload)
+    return res.data
   },
 }

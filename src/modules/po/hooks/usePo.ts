@@ -1,10 +1,31 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import type { PoQueryParams } from '@/types/po'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
+import type {
+  CreatePoPayload,
+  PoQueryParams,
+  UpdatePoPayload,
+  UpdatePoReceivedPayload,
+  UpdatePoStatusPayload,
+} from '@/types/po'
 import { poApi } from '../api/poApi'
 
 export const PO_QUERY_KEYS = {
   all: ['po'] as const,
   list: (params: PoQueryParams) => ['po', 'list', params] as const,
+  detail: (id: string | number) => ['po', 'detail', String(id)] as const,
+  activeVendors: ['activeVendors'] as const,
+}
+
+export function useActiveVendorsQuery() {
+  return useQuery({
+    queryKey: PO_QUERY_KEYS.activeVendors,
+    queryFn: poApi.getActiveVendors,
+    staleTime: 1000 * 60 * 5,
+  })
 }
 
 export function usePoListQuery(params: PoQueryParams = {}) {
@@ -18,5 +39,84 @@ export function usePoListQuery(params: PoQueryParams = {}) {
     queryKey: PO_QUERY_KEYS.list(normalized),
     queryFn: () => poApi.getPoList(normalized),
     placeholderData: keepPreviousData,
+  })
+}
+
+export function usePoDetailQuery(id: string | number | undefined | null) {
+  return useQuery({
+    queryKey: PO_QUERY_KEYS.detail(id ?? ''),
+    queryFn: () => poApi.getPoById(id!),
+    enabled: Boolean(id),
+  })
+}
+
+export function useCreatePoMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: CreatePoPayload) => poApi.createPo(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function useUpdatePoMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string | number
+      payload: UpdatePoPayload
+    }) => poApi.updatePo(id, payload),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.detail(id) })
+    },
+  })
+}
+
+export function useUpdatePoStatusMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string | number
+      payload: UpdatePoStatusPayload
+    }) => poApi.updatePoStatus(id, payload),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.detail(id) })
+    },
+  })
+}
+
+export function useDeletePoSubMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (subId: string | number) => poApi.deletePoSub(subId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
+    },
+  })
+}
+
+export function useUpdatePoReceivedMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string | number
+      payload: UpdatePoReceivedPayload
+    }) => poApi.updatePoReceived(id, payload),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.detail(id) })
+    },
   })
 }
