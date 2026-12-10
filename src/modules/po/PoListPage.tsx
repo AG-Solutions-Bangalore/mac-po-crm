@@ -7,6 +7,7 @@ import {
   Loader2,
   PackageCheck,
   Pencil,
+  Printer,
   RefreshCw,
   Search,
 } from 'lucide-react'
@@ -45,6 +46,7 @@ import {
   normalizePoStatus,
   poApi,
 } from './api/poApi'
+import { PoPurchaseSlipDialog } from './components/PoPurchaseSlipDialog'
 import { PoReceiveDialog } from './components/PoReceiveDialog'
 import {
   useCyearsQuery,
@@ -77,6 +79,8 @@ export function PoListPage() {
   const [page, setPage] = useState(1)
   const [receivePoId, setReceivePoId] = useState<string | number | null>(null)
   const [receiveOpen, setReceiveOpen] = useState(false)
+  const [slipPoId, setSlipPoId] = useState<string | number | null>(null)
+  const [slipOpen, setSlipOpen] = useState(false)
   const [updatingStatusId, setUpdatingStatusId] = useState<
     string | number | null
   >(null)
@@ -375,6 +379,19 @@ export function PoListPage() {
                               >
                                 <PackageCheck className="size-4" />
                               </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setSlipPoId(po.id)
+                                  setSlipOpen(true)
+                                }}
+                                aria-label={`Purchase slip for PO ${po.po_ref || po.id}`}
+                                title="Purchase Slip"
+                              >
+                                <Printer className="size-4" />
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -434,6 +451,12 @@ export function PoListPage() {
         poId={receivePoId}
         open={receiveOpen}
         onOpenChange={setReceiveOpen}
+      />
+
+      <PoPurchaseSlipDialog
+        poId={slipPoId}
+        open={slipOpen}
+        onOpenChange={setSlipOpen}
       />
     </div>
   )
