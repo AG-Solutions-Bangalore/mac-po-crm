@@ -12,6 +12,7 @@ import {
 } from '@/modules/auth'
 import { VendorsPage } from '@/modules/vendors'
 import { ProjectsPage, ProjectSummaryPage } from '@/modules/projects'
+import { PoListPage } from '@/modules/po'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,6 +65,7 @@ export function App() {
                     <Route path="vendors" element={<VendorsPage />} />
                     <Route path="projects" element={<ProjectsPage />} />
                     <Route path="projects/:id" element={<ProjectSummaryPage />} />
+                    <Route path="po" element={<PoListPage />} />
                   </Route>
                 </Route>
 

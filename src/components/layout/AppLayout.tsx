@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Building2,
   ChevronDown,
+  ClipboardList,
   FolderKanban,
   LogOut,
   Menu,
@@ -36,6 +37,7 @@ import { useAuth } from '@/modules/auth'
 const NAV_ITEMS = [
   { label: 'Vendors', to: '/vendors', icon: Building2 },
   { label: 'Projects', to: '/projects', icon: FolderKanban },
+  { label: 'PO', to: '/po', icon: ClipboardList },
 ]
 
 export function AppLayout() {
