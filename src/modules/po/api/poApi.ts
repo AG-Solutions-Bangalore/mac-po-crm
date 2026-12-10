@@ -1,0 +1,131 @@
+import { apiClient } from '@/lib/api-client'
+import type {
+  ActiveVendorOption,
+  CreatePoPayload,
+  PaginatedPoResponse,
+  PoQueryParams,
+  PoRecord,
+  PoStatus,
+  UpdatePoPayload,
+  UpdatePoReceivedPayload,
+  UpdatePoStatusPayload,
+} from '@/types/po'
+
+function extractArray<T>(payload: unknown, keys: string[] = ['data']): T[] {
+  if (Array.isArray(payload)) return payload as T[]
+  if (payload && typeof payload === 'object') {
+    const obj = payload as Record<string, unknown>
+    for (const key of keys) {
+      const val = obj[key]
+      if (Array.isArray(val)) return val as T[]
+      if (val && typeof val === 'object') {
+        const nested = val as Record<string, unknown>
+        if (Array.isArray(nested.data)) return nested.data as T[]
+      }
+    }
+    for (const val of Object.values(obj)) {
+      if (Array.isArray(val)) return val as T[]
+    }
+  }
+  return []
+}
+
+function extractPaginatedPo(payload: unknown): PaginatedPoResponse {
+  const root =
+    payload && typeof payload === 'object'
+      ? (payload as Record<string, unknown>)
+      : {}
+  const paginator =
+    root.data && typeof root.data === 'object' && !Array.isArray(root.data)
+      ? (root.data as Record<string, unknown>)
+      : root
+
+  const items = extractArray<PoRecord>(payload, ['data', 'po', 'pos'])
+  const total = Number(paginator.total ?? items.length)
+  const currentPage = Number(paginator.current_page ?? 1)
+  const lastPage = Number(paginator.last_page ?? 1)
+  const perPage = Number(paginator.per_page ?? (items.length || 10))
+  const from = Number(paginator.from ?? (items.length > 0 ? 1 : 0))
+  const to = Number(paginator.to ?? items.length)
+
+  return {
+    items,
+    currentPage,
+    lastPage,
+    perPage,
+    total,
+    from,
+    to,
+  }
+}
+
+function extractItem<T>(payload: unknown): T | null {
+  if (!payload || typeof payload !== 'object') return null
+  const obj = payload as Record<string, unknown>
+  if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)) {
+    return obj.data as T
+  }
+  return payload as T
+}
+
+export function normalizePoStatus(status: unknown): PoStatus {
+  const normalized = String(status ?? '').trim().toLowerCase()
+  if (normalized === 'received') return 'Received'
+  if (normalized === 'cancel' || normalized === 'cancelled') return 'Cancel'
+  return 'Pending'
+}
+
+export const poApi = {
+  getActiveVendors: async (): Promise<ActiveVendorOption[]> => {
+    const res = await apiClient.get('/activeVendors')
+    return extractArray<ActiveVendorOption>(res.data, ['data', 'vendors'])
+  },
+
+  getPoList: async (
+    params: PoQueryParams = {},
+  ): Promise<PaginatedPoResponse> => {
+    const query: Record<string, string | number> = {}
+    if (params.page) query.page = params.page
+    if (params.per_page) query.per_page = params.per_page
+    if (params.search?.trim()) query.search = params.search.trim()
+
+    const res = await apiClient.get('/po', { params: query })
+    return extractPaginatedPo(res.data)
+  },
+
+  getPoById: async (id: string | number): Promise<PoRecord | null> => {
+    const res = await apiClient.get(`/po/${id}`)
+    return extractItem<PoRecord>(res.data)
+  },
+
+  createPo: async (payload: CreatePoPayload) => {
+    const res = await apiClient.post('/po', payload)
+    return res.data
+  },
+
+  updatePo: async (id: string | number, payload: UpdatePoPayload) => {
+    const res = await apiClient.put(`/po/${id}`, payload)
+    return res.data
+  },
+
+  updatePoStatus: async (
+    id: string | number,
+    payload: UpdatePoStatusPayload,
+  ) => {
+    const res = await apiClient.patch(`/pos/${id}/status`, payload)
+    return res.data
+  },
+
+  deletePoSub: async (id: string | number) => {
+    const res = await apiClient.delete(`/po-sub/${id}`)
+    return res.data
+  },
+
+  updatePoReceived: async (
+    id: string | number,
+    payload: UpdatePoReceivedPayload,
+  ) => {
+    const res = await apiClient.put(`/updatePOReceived/${id}`, payload)
+    return res.data
+  },
+}

@@ -11,6 +11,8 @@ import {
   ProtectedRoute,
 } from '@/modules/auth'
 import { VendorsPage } from '@/modules/vendors'
+import { ProjectsPage, ProjectSummaryPage } from '@/modules/projects'
+import { PoDetailPage, PoFormPage, PoListPage } from '@/modules/po'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -61,6 +63,12 @@ export function App() {
                   <Route element={<AppLayout />}>
                     <Route index element={<Navigate to="/vendors" replace />} />
                     <Route path="vendors" element={<VendorsPage />} />
+                    <Route path="projects" element={<ProjectsPage />} />
+                    <Route path="projects/:id" element={<ProjectSummaryPage />} />
+                    <Route path="po" element={<PoListPage />} />
+                    <Route path="po/create" element={<PoFormPage />} />
+                    <Route path="po/:id" element={<PoDetailPage />} />
+                    <Route path="po/:id/edit" element={<PoFormPage />} />
                   </Route>
                 </Route>
 

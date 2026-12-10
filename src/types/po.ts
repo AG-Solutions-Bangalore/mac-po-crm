@@ -1,0 +1,100 @@
+export type PoStatus = 'Pending' | 'Received' | 'Cancel'
+
+export interface ActiveVendorOption {
+  id: number | string
+  vendor_name: string
+  vendor_state?: string | null
+}
+
+export interface PoSubRecord {
+  id?: number | string
+  po_sub_product_id: number | string
+  product_name?: string | null
+  po_sub_qnty: number | string
+  po_sub_isOrder: 0 | 1 | boolean
+  po_sub_order_qnty: number | string
+  po_sub_isReceived?: 0 | 1 | boolean | null
+  po_sub_received_qnty?: number | string | null
+  po_sub_status?: string | null
+  [key: string]: unknown
+}
+
+export interface PoRecord {
+  id: number | string
+  po_no?: string | null
+  po_ref?: string | null
+  po_date?: string | null
+  project_ref?: string | null
+  project_ref_rev?: string | null
+  po_vendor_id?: number | string | null
+  vendor_id?: number | string | null
+  vendor_name?: string | null
+  po_remarks?: string | null
+  quotation_ref?: string | null
+  project_name?: string | null
+  po_amount?: string | number | null
+  total_amount?: string | number | null
+  po_status?: string | null
+  status?: string | null
+  subs?: PoSubRecord[]
+  [key: string]: unknown
+}
+
+export interface PoQueryParams {
+  page?: number
+  per_page?: number
+  search?: string
+}
+
+export interface PaginatedPoResponse {
+  items: PoRecord[]
+  currentPage: number
+  lastPage: number
+  perPage: number
+  total: number
+  from: number
+  to: number
+}
+
+export interface CreatePoSubPayload {
+  po_sub_product_id: number | string
+  po_sub_qnty: number
+  po_sub_isOrder: 0 | 1
+  po_sub_order_qnty: number
+}
+
+export interface CreatePoPayload {
+  po_date: string
+  project_ref: string
+  project_ref_rev: string
+  po_vendor_id: number | string
+  po_remarks?: string
+  subs: CreatePoSubPayload[]
+}
+
+export interface UpdatePoSubPayload extends CreatePoSubPayload {
+  id?: number | string
+  po_sub_status?: string
+}
+
+export interface UpdatePoPayload {
+  po_date: string
+  po_vendor_id: number | string
+  po_remarks?: string
+  po_status: PoStatus
+  subs: UpdatePoSubPayload[]
+}
+
+export interface UpdatePoStatusPayload {
+  po_status: PoStatus
+}
+
+export interface UpdatePoReceivedSubPayload {
+  id: number | string
+  po_sub_isReceived: 0 | 1
+  po_sub_received_qnty: number
+}
+
+export interface UpdatePoReceivedPayload {
+  subs: UpdatePoReceivedSubPayload[]
+}

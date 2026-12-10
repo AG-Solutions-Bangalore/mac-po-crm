@@ -1,0 +1,356 @@
+import { useMemo, useState } from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Eye,
+  Loader2,
+  PackageCheck,
+  Pencil,
+  RefreshCw,
+  Search,
+} from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
+  getApiErrorMessage,
+  getApiMessage,
+  isApiSuccess,
+} from '@/lib/api-response'
+import { cn } from '@/lib/utils'
+import type { PoStatus } from '@/types/po'
+import { normalizePoStatus } from './api/poApi'
+import { PoReceiveDialog } from './components/PoReceiveDialog'
+import { usePoListQuery, useUpdatePoStatusMutation } from './hooks/usePo'
+
+function getStatusSelectClass(status: PoStatus): string {
+  if (status === 'Received') {
+    return 'border-status-approved/30 bg-status-approved-bg text-status-approved'
+  }
+  if (status === 'Cancel') {
+    return 'border-status-canceled/30 bg-status-canceled-bg text-status-canceled'
+  }
+  return 'border-status-pending/30 bg-status-pending-bg text-status-pending'
+}
+
+export function PoListPage() {
+  const navigate = useNavigate()
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [receivePoId, setReceivePoId] = useState<string | number | null>(null)
+  const [receiveOpen, setReceiveOpen] = useState(false)
+  const [updatingStatusId, setUpdatingStatusId] = useState<
+    string | number | null
+  >(null)
+
+  const { data, isLoading, isFetching, isError, refetch } = usePoListQuery({
+    page,
+    search,
+  })
+  const statusMutation = useUpdatePoStatusMutation()
+
+  const filteredItems = useMemo(() => {
+    const items = data?.items ?? []
+    const q = search.trim().toLowerCase()
+    if (!q) return items
+
+    return items.filter((item) =>
+      [
+        item.po_ref,
+        item.po_no,
+        item.vendor_name,
+        item.project_ref,
+        item.project_ref_rev,
+        item.quotation_ref,
+        item.project_name,
+        item.po_status,
+        item.status,
+      ]
+        .filter(Boolean)
+        .some((field) => String(field).toLowerCase().includes(q)),
+    )
+  }, [data?.items, search])
+
+  const handleStatusChange = async (
+    poId: string | number,
+    nextStatus: PoStatus,
+  ) => {
+    setUpdatingStatusId(poId)
+    try {
+      const res = await statusMutation.mutateAsync({
+        id: poId,
+        payload: { po_status: nextStatus },
+      })
+      if (!isApiSuccess(res)) {
+        toast.error(getApiMessage(res, 'Failed to update PO status.'))
+        return
+      }
+      toast.success(getApiMessage(res, `PO status updated to ${nextStatus}.`))
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, 'Failed to update PO status.'))
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
+
+  const totalCount = data?.total ?? filteredItems.length
+  const currentPage = data?.currentPage ?? 1
+  const lastPage = data?.lastPage ?? 1
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="PO"
+        subtitle="View and track purchase orders across vendors and projects."
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            aria-label="Refresh purchase orders"
+            title="Refresh purchase orders"
+          >
+            <RefreshCw
+              className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
+            />
+          </Button>
+        }
+      />
+
+      <Card>
+        <CardContent className="space-y-4">
+          <div className="relative max-w-sm">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              placeholder="Search PO ref, vendor, project or status..."
+              className="pl-9"
+            />
+          </div>
+
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
+              <Loader2 className="size-6 animate-spin text-primary" />
+              Loading purchase orders...
+            </div>
+          ) : isError ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <p className="text-sm font-medium text-destructive">
+                Failed to load purchase orders.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => refetch()}>
+                Try Again
+              </Button>
+            </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <div className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                <ClipboardList className="size-6" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  No purchase orders found
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {search.trim()
+                    ? 'Try adjusting your search query.'
+                    : 'Create a purchase order from any project summary.'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto rounded-xl border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                      <TableHead>PO Ref</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Vendor</TableHead>
+                      <TableHead>Project Ref</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredItems.map((po) => {
+                      const status = normalizePoStatus(
+                        po.po_status ?? po.status,
+                      )
+                      return (
+                        <TableRow
+                          key={po.id}
+                          onClick={() => navigate(`/po/${po.id}`)}
+                          className="cursor-pointer"
+                        >
+                          <TableCell className="font-medium text-foreground">
+                            {po.po_ref || po.po_no || `#${po.id}`}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {po.po_date || '—'}
+                          </TableCell>
+                          <TableCell className="text-sm text-foreground">
+                            {po.vendor_name || '—'}
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {po.project_ref_rev ||
+                              po.project_ref ||
+                              po.quotation_ref ||
+                              po.project_name ||
+                              '—'}
+                          </TableCell>
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <Select
+                              value={status}
+                              onValueChange={(val) =>
+                                handleStatusChange(
+                                  po.id,
+                                  (val as PoStatus) ?? 'Pending',
+                                )
+                              }
+                              disabled={updatingStatusId === po.id}
+                            >
+                              <SelectTrigger
+                                className={cn(
+                                  'h-7 w-[115px] rounded-full text-xs font-semibold',
+                                  getStatusSelectClass(status),
+                                )}
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="Pending">Pending</SelectItem>
+                                <SelectItem value="Received">
+                                  Received
+                                </SelectItem>
+                                <SelectItem value="Cancel">Cancel</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+                          <TableCell
+                            className="text-right"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => navigate(`/po/${po.id}`)}
+                                aria-label={`View PO ${po.po_ref || po.id}`}
+                                title="View PO"
+                              >
+                                <Eye className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => navigate(`/po/${po.id}/edit`)}
+                                aria-label={`Edit PO ${po.po_ref || po.id}`}
+                                title="Edit PO"
+                              >
+                                <Pencil className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setReceivePoId(po.id)
+                                  setReceiveOpen(true)
+                                }}
+                                aria-label={`Update received for PO ${po.po_ref || po.id}`}
+                                title="Update received"
+                              >
+                                <PackageCheck className="size-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <div className="flex flex-col items-center justify-between gap-3 text-xs text-muted-foreground sm:flex-row">
+                <p>
+                  Showing{' '}
+                  <span className="font-medium text-foreground">
+                    {filteredItems.length}
+                  </span>{' '}
+                  of{' '}
+                  <span className="font-medium text-foreground">
+                    {totalCount}
+                  </span>{' '}
+                  purchase orders
+                </p>
+
+                {lastPage > 1 ? (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={currentPage <= 1 || isFetching}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      <ChevronLeft className="size-4" />
+                      Prev
+                    </Button>
+                    <span className="px-2 font-medium text-foreground">
+                      Page {currentPage} of {lastPage}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={currentPage >= lastPage || isFetching}
+                      onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
+                    >
+                      Next
+                      <ChevronRight className="size-4" />
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <PoReceiveDialog
+        poId={receivePoId}
+        open={receiveOpen}
+        onOpenChange={setReceiveOpen}
+      />
+    </div>
+  )
+}
