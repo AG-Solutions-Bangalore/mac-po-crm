@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ClipboardList,
   FolderKanban,
+  KeyRound,
   LogOut,
   Menu,
   Search,
@@ -32,7 +33,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { ThemeToggle } from '@/lib/theme'
 import { cn } from '@/lib/utils'
-import { useAuth } from '@/modules/auth'
+import { ChangePasswordDialog, useAuth } from '@/modules/auth'
 
 const NAV_ITEMS = [
   { label: 'Vendors', to: '/vendors', icon: Building2 },
@@ -45,6 +46,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
+  const [changePwdOpen, setChangePwdOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [globalSearch, setGlobalSearch] = useState(
     () => searchParams.get('q') ?? '',
@@ -255,6 +257,11 @@ export function AppLayout() {
               <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setChangePwdOpen(true)}>
+                    <KeyRound className="mr-2 size-4" />
+                    Change Password
+                  </DropdownMenuItem>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
@@ -273,6 +280,11 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+
+      <ChangePasswordDialog
+        open={changePwdOpen}
+        onOpenChange={setChangePwdOpen}
+      />
     </div>
   )
 }

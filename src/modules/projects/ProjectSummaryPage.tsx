@@ -30,6 +30,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import type { ProjectRecord, ProjectSubItem } from '@/types/project'
 import { useProjectSummaryQuery } from './hooks/useProjects'
 
@@ -264,11 +265,11 @@ export function ProjectSummaryPage() {
                   Timeline
                 </div>
                 <p className="font-semibold text-foreground">
-                  Quoted: {project.quotation_date || '—'}
+                  Quoted: {formatDateDDMMYYYY(project.quotation_date)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Start: {project.project_start_date || '—'} · Finish:{' '}
-                  {project.quotation_finish_work_date || '—'}
+                  Start: {formatDateDDMMYYYY(project.project_start_date)} · Finish:{' '}
+                  {formatDateDDMMYYYY(project.quotation_finish_work_date)}
                 </p>
               </CardContent>
             </Card>

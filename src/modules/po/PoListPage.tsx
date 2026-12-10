@@ -31,16 +31,33 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   getApiErrorMessage,
   getApiMessage,
   isApiSuccess,
 } from '@/lib/api-response'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import type { PoStatus } from '@/types/po'
-import { normalizePoStatus } from './api/poApi'
+import {
+  areAllOrderQuantitiesReceived,
+  normalizePoStatus,
+  poApi,
+} from './api/poApi'
 import { PoReceiveDialog } from './components/PoReceiveDialog'
-import { usePoListQuery, useUpdatePoStatusMutation } from './hooks/usePo'
+import {
+  useCyearsQuery,
+  usePoListQuery,
+  useUpdatePoStatusMutation,
+} from './hooks/usePo'
+
+const PO_TABS = [
+  { value: 'all', label: 'All' },
+  { value: 'Pending', label: 'Pending' },
+  { value: 'Received', label: 'Received' },
+  { value: 'Cancel', label: 'Cancel' },
+] as const
 
 function getStatusSelectClass(status: PoStatus): string {
   if (status === 'Received') {
@@ -54,6 +71,8 @@ function getStatusSelectClass(status: PoStatus): string {
 
 export function PoListPage() {
   const navigate = useNavigate()
+  const [statusTab, setStatusTab] = useState<string>('all')
+  const [yearFilter, setYearFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [receivePoId, setReceivePoId] = useState<string | number | null>(null)
@@ -62,19 +81,28 @@ export function PoListPage() {
     string | number | null
   >(null)
 
+  const { data: cyearList = [] } = useCyearsQuery()
   const { data, isLoading, isFetching, isError, refetch } = usePoListQuery({
     page,
     search,
+    year: yearFilter,
+    status: statusTab,
   })
   const statusMutation = useUpdatePoStatusMutation()
 
   const filteredItems = useMemo(() => {
     const items = data?.items ?? []
     const q = search.trim().toLowerCase()
-    if (!q) return items
 
-    return items.filter((item) =>
-      [
+    return items.filter((item) => {
+      const normalizedStatus = normalizePoStatus(item.po_status ?? item.status)
+      if (statusTab !== 'all' && normalizedStatus !== statusTab) return false
+      if (yearFilter !== 'all' && item.year && item.year !== yearFilter) {
+        return false
+      }
+      if (!q) return true
+
+      return [
         item.po_ref,
         item.po_no,
         item.vendor_name,
@@ -86,9 +114,9 @@ export function PoListPage() {
         item.status,
       ]
         .filter(Boolean)
-        .some((field) => String(field).toLowerCase().includes(q)),
-    )
-  }, [data?.items, search])
+        .some((field) => String(field).toLowerCase().includes(q))
+    })
+  }, [data?.items, search, statusTab, yearFilter])
 
   const handleStatusChange = async (
     poId: string | number,
@@ -96,6 +124,16 @@ export function PoListPage() {
   ) => {
     setUpdatingStatusId(poId)
     try {
+      if (nextStatus === 'Received') {
+        const detail = await poApi.getPoById(poId)
+        if (!areAllOrderQuantitiesReceived(detail?.subs ?? [])) {
+          toast.error(
+            'All ordered quantities must be received before marking PO as Received.',
+          )
+          return
+        }
+      }
+
       const res = await statusMutation.mutateAsync({
         id: poId,
         payload: { po_status: nextStatus },
@@ -140,18 +178,65 @@ export function PoListPage() {
 
       <Card>
         <CardContent className="space-y-4">
-          <div className="relative max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
+          {/* Status Tabs */}
+          <Tabs
+            value={statusTab}
+            onValueChange={(val) => {
+              setStatusTab(val ?? 'all')
+              setPage(1)
+            }}
+          >
+            <TabsList
+              variant="line"
+              className="h-auto w-full justify-start gap-6 rounded-none border-b border-border bg-transparent p-0"
+            >
+              {PO_TABS.map((tab) => (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className="flex-none rounded-none px-0.5 pt-1 pb-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-active:font-semibold data-active:text-foreground after:bottom-[-1px] after:h-[2px] after:bg-foreground"
+                >
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+
+          {/* Search & Year Filter */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative max-w-sm flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="Search PO ref, vendor, project or status..."
+                className="pl-9"
+              />
+            </div>
+
+            <Select
+              value={yearFilter}
+              onValueChange={(val) => {
+                setYearFilter(val ?? 'all')
                 setPage(1)
               }}
-              placeholder="Search PO ref, vendor, project or status..."
-              className="pl-9"
-            />
+            >
+              <SelectTrigger className="w-full sm:w-[140px]">
+                <SelectValue placeholder="All Years" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Years</SelectItem>
+                {cyearList.map((c) => (
+                  <SelectItem key={c.cyear} value={c.cyear}>
+                    {c.cyear}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {isLoading ? (
@@ -178,8 +263,8 @@ export function PoListPage() {
                   No purchase orders found
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {search.trim()
-                    ? 'Try adjusting your search query.'
+                  {search.trim() || statusTab !== 'all' || yearFilter !== 'all'
+                    ? 'Try adjusting your filters or search query.'
                     : 'Create a purchase order from any project summary.'}
                 </p>
               </div>
@@ -213,14 +298,13 @@ export function PoListPage() {
                             {po.po_ref || po.po_no || `#${po.id}`}
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
-                            {po.po_date || '—'}
+                            {formatDateDDMMYYYY(po.po_date)}
                           </TableCell>
                           <TableCell className="text-sm text-foreground">
                             {po.vendor_name || '—'}
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
-                            {po.project_ref_rev ||
-                              po.project_ref ||
+                            {po.project_ref ||
                               po.quotation_ref ||
                               po.project_name ||
                               '—'}

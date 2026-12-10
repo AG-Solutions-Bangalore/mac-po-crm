@@ -2,10 +2,12 @@ import { apiClient } from '@/lib/api-client'
 import type {
   ActiveVendorOption,
   CreatePoPayload,
+  CyearOption,
   PaginatedPoResponse,
   PoQueryParams,
   PoRecord,
   PoStatus,
+  PoSubRecord,
   UpdatePoPayload,
   UpdatePoReceivedPayload,
   UpdatePoStatusPayload,
@@ -75,10 +77,37 @@ export function normalizePoStatus(status: unknown): PoStatus {
   return 'Pending'
 }
 
+export function areAllOrderQuantitiesReceived(
+  subs: PoSubRecord[] = [],
+): boolean {
+  const orderedSubs = subs.filter(
+    (s) =>
+      s.po_sub_isOrder === 1 ||
+      s.po_sub_isOrder === true ||
+      String(s.po_sub_isOrder) === '1',
+  )
+  if (orderedSubs.length === 0) return false
+
+  return orderedSubs.every((s) => {
+    const orderQty = Number(s.po_sub_order_qnty) || 0
+    const receivedQty = Number(s.po_sub_received_qnty) || 0
+    const isReceived =
+      s.po_sub_isReceived === 1 ||
+      s.po_sub_isReceived === true ||
+      String(s.po_sub_isReceived) === '1'
+    return orderQty > 0 && isReceived && receivedQty >= orderQty
+  })
+}
+
 export const poApi = {
   getActiveVendors: async (): Promise<ActiveVendorOption[]> => {
     const res = await apiClient.get('/activeVendors')
     return extractArray<ActiveVendorOption>(res.data, ['data', 'vendors'])
+  },
+
+  getCyears: async (): Promise<CyearOption[]> => {
+    const res = await apiClient.get('/panel-fetch-cyear')
+    return extractArray<CyearOption>(res.data, ['data'])
   },
 
   getPoList: async (
@@ -88,6 +117,8 @@ export const poApi = {
     if (params.page) query.page = params.page
     if (params.per_page) query.per_page = params.per_page
     if (params.search?.trim()) query.search = params.search.trim()
+    if (params.year && params.year !== 'all') query.year = params.year
+    if (params.status && params.status !== 'all') query.status = params.status
 
     const res = await apiClient.get('/po', { params: query })
     return extractPaginatedPo(res.data)

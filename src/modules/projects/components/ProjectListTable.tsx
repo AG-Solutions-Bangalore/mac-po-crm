@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import type { PaginatedProjectsResponse } from '@/types/project'
 
 interface ProjectListTableProps {
@@ -169,7 +170,7 @@ export function ProjectListTable({
                         {project.quotation_ref || project.quotation_no || `#${project.id}`}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {project.quotation_date || '—'}
+                        {formatDateDDMMYYYY(project.quotation_date)}
                         {project.quotation_ref_rev
                           ? ` · ${project.quotation_ref_rev}`
                           : ''}

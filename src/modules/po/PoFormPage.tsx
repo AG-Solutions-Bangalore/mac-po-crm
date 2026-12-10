@@ -45,7 +45,10 @@ import {
 import { useProjectSummaryQuery } from '@/modules/projects'
 import type { ProjectSubItem } from '@/types/project'
 import type { PoRecord, PoStatus } from '@/types/po'
-import { normalizePoStatus } from './api/poApi'
+import {
+  areAllOrderQuantitiesReceived,
+  normalizePoStatus,
+} from './api/poApi'
 import {
   useActiveVendorsQuery,
   useCreatePoMutation,
@@ -149,6 +152,7 @@ interface PoFormInnerProps {
   initialStatus: PoStatus
   projectRef: string
   projectRefRev: string
+  canMarkReceived: boolean
   initialSubs: SubRowForm[]
 }
 
@@ -161,6 +165,7 @@ function PoFormInner({
   initialStatus,
   projectRef,
   projectRefRev,
+  canMarkReceived,
   initialSubs,
 }: PoFormInnerProps) {
   const navigate = useNavigate()
@@ -227,6 +232,12 @@ function PoFormInner({
     }
     if (!vendorId) {
       toast.error('Please select a vendor.')
+      return
+    }
+    if (isEdit && poStatus === 'Received' && !canMarkReceived) {
+      toast.error(
+        'All ordered quantities must be received before marking PO as Received.',
+      )
       return
     }
     if (subs.length === 0) {
@@ -360,7 +371,9 @@ function PoFormInner({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Pending">Pending</SelectItem>
-                    <SelectItem value="Received">Received</SelectItem>
+                    <SelectItem value="Received" disabled={!canMarkReceived}>
+                      Received
+                    </SelectItem>
                     <SelectItem value="Cancel">Cancel</SelectItem>
                   </SelectContent>
                 </Select>
@@ -369,7 +382,7 @@ function PoFormInner({
               <div className="space-y-1.5">
                 <Label>Project Reference</Label>
                 <Input
-                  value={projectRefRev || projectRef || '—'}
+                  value={projectRef || '—'}
                   readOnly
                   disabled
                 />
@@ -635,6 +648,9 @@ export function PoFormPage() {
           }
           projectRef={projectRef}
           projectRefRev={projectRefRev}
+          canMarkReceived={
+            isEdit ? areAllOrderQuantitiesReceived(po?.subs ?? []) : false
+          }
           initialSubs={initialSubs}
         />
       )}

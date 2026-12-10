@@ -18,6 +18,15 @@ export const PO_QUERY_KEYS = {
   list: (params: PoQueryParams) => ['po', 'list', params] as const,
   detail: (id: string | number) => ['po', 'detail', String(id)] as const,
   activeVendors: ['activeVendors'] as const,
+  cyears: ['panel-fetch-cyear'] as const,
+}
+
+export function useCyearsQuery() {
+  return useQuery({
+    queryKey: PO_QUERY_KEYS.cyears,
+    queryFn: poApi.getCyears,
+    staleTime: 1000 * 60 * 30,
+  })
 }
 
 export function useActiveVendorsQuery() {
@@ -33,6 +42,9 @@ export function usePoListQuery(params: PoQueryParams = {}) {
     page: params.page ?? 1,
     per_page: params.per_page,
     search: params.search?.trim() || undefined,
+    year: params.year && params.year !== 'all' ? params.year : undefined,
+    status:
+      params.status && params.status !== 'all' ? params.status : undefined,
   }
 
   return useQuery({
