@@ -11,6 +11,7 @@ import {
   ProtectedRoute,
 } from '@/modules/auth'
 import { VendorsPage } from '@/modules/vendors'
+import { ProjectsPage, ProjectSummaryPage } from '@/modules/projects'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -61,6 +62,8 @@ export function App() {
                   <Route element={<AppLayout />}>
                     <Route index element={<Navigate to="/vendors" replace />} />
                     <Route path="vendors" element={<VendorsPage />} />
+                    <Route path="projects" element={<ProjectsPage />} />
+                    <Route path="projects/:id" element={<ProjectSummaryPage />} />
                   </Route>
                 </Route>
 
