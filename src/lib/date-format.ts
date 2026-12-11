@@ -4,7 +4,7 @@ export function formatDateDDMMYYYY(value?: string | null): string {
   const isoMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
   if (isoMatch) {
     const [, year, month, day] = isoMatch
-    return `${day}-${month}-${year.slice(-2)}`
+    return `${day}-${month}-${year}`
   }
 
   const parsed = new Date(value)
@@ -12,6 +12,6 @@ export function formatDateDDMMYYYY(value?: string | null): string {
 
   const day = String(parsed.getDate()).padStart(2, '0')
   const month = String(parsed.getMonth() + 1).padStart(2, '0')
-  const shortYear = String(parsed.getFullYear()).slice(-2)
-  return `${day}-${month}-${shortYear}`
+  const year = String(parsed.getFullYear())
+  return `${day}-${month}-${year}`
 }

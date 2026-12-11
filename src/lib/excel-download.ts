@@ -1,3 +1,5 @@
+import { formatDateDDMMYYYY } from '@/lib/date-format'
+
 export interface ExcelColumn {
   header: string
   key: string
@@ -231,11 +233,7 @@ export async function downloadRowsAsExcel(options: {
     )
     .map(({ i }) => i)
 
-  const generatedOn = new Intl.DateTimeFormat('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date())
+  const generatedOn = formatDateDDMMYYYY(new Date().toISOString())
   const title = options.title ?? options.sheetName
   const subtitle = options.subtitle
     ? `${options.subtitle}   |   Generated on ${generatedOn}`
@@ -378,7 +376,7 @@ export async function downloadRowsAsExcel(options: {
     const present = values.filter((v) => v !== null && v !== undefined)
     const column = worksheet.getColumn(idx + 1)
     if (present.length > 0 && present.every((v) => v instanceof Date)) {
-      column.numFmt = 'yyyy-mm-dd'
+      column.numFmt = 'dd-mm-yyyy'
     } else if (present.length > 0 && present.every((v) => typeof v === 'number')) {
       const hasDecimal = present.some((v) => typeof v === 'number' && !Number.isInteger(v))
       if (/amount/i.test(col.key)) {

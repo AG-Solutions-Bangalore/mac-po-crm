@@ -5,6 +5,7 @@ import {
   normalizeReportRows,
   type ExcelDownloadResult,
 } from '@/lib/excel-download'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import type { DcReportPayload, PoReportPayload } from '@/types/report'
 
 async function fetchReportRows(
@@ -60,7 +61,7 @@ export const reportApi = {
       sheetName: 'PO Report',
       rows,
       title: 'Purchase Order Report',
-      subtitle: `From ${payload.from_date}  To  ${payload.to_date}`,
+      subtitle: `From ${formatDateDDMMYYYY(payload.from_date)}  To  ${formatDateDDMMYYYY(payload.to_date)}`,
     })
   },
 
@@ -89,7 +90,7 @@ export const reportApi = {
       sheetName: 'DC Report',
       rows,
       title: 'Delivery Challan Report',
-      subtitle: `From ${payload.from_date}  To  ${payload.to_date}`,
+      subtitle: `From ${formatDateDDMMYYYY(payload.from_date)}  To  ${formatDateDDMMYYYY(payload.to_date)}`,
     })
   },
 }
