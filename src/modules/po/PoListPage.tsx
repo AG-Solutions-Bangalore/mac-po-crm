@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ClipboardList,
   Eye,
+  History,
   Loader2,
   PackageCheck,
   Pencil,
@@ -46,6 +47,7 @@ import {
   normalizePoStatus,
   poApi,
 } from './api/poApi'
+import { PoHistoryDialog } from './components/PoHistoryDialog'
 import { PoPurchaseSlipDialog } from './components/PoPurchaseSlipDialog'
 import { PoReceiveDialog } from './components/PoReceiveDialog'
 import {
@@ -81,6 +83,8 @@ export function PoListPage() {
   const [receiveOpen, setReceiveOpen] = useState(false)
   const [slipPoId, setSlipPoId] = useState<string | number | null>(null)
   const [slipOpen, setSlipOpen] = useState(false)
+  const [historyPoRef, setHistoryPoRef] = useState<string | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [updatingStatusId, setUpdatingStatusId] = useState<
     string | number | null
   >(null)
@@ -392,6 +396,19 @@ export function PoListPage() {
                               >
                                 <Printer className="size-4" />
                               </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setHistoryPoRef(po.po_ref || po.po_no || null)
+                                  setHistoryOpen(true)
+                                }}
+                                aria-label={`View history for PO ${po.po_ref || po.id}`}
+                                title="View History"
+                              >
+                                <History className="size-4" />
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -457,6 +474,12 @@ export function PoListPage() {
         poId={slipPoId}
         open={slipOpen}
         onOpenChange={setSlipOpen}
+      />
+
+      <PoHistoryDialog
+        poRef={historyPoRef}
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
       />
     </div>
   )

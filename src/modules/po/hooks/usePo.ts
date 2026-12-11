@@ -132,3 +132,11 @@ export function useUpdatePoReceivedMutation() {
     },
   })
 }
+
+export function usePoHistoryQuery(poRef: string | null, enabled = false) {
+  return useQuery({
+    queryKey: ['po', 'history', poRef ?? ''] as const,
+    queryFn: () => poApi.getPoHistory(poRef!),
+    enabled: Boolean(poRef) && enabled,
+  })
+}

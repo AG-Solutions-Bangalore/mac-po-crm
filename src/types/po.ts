@@ -102,6 +102,15 @@ export interface UpdatePoReceivedSubPayload {
   po_sub_received_qnty: number
 }
 
+export interface PoHistoryRecord {
+  id?: number | string
+  history_date?: string | null
+  history_time?: string | null
+  history_of?: string | null
+  user_name?: string | null
+  [key: string]: unknown
+}
+
 export interface UpdatePoReceivedPayload {
   subs: UpdatePoReceivedSubPayload[]
 }

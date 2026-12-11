@@ -4,6 +4,7 @@ import type {
   CreatePoPayload,
   CyearOption,
   PaginatedPoResponse,
+  PoHistoryRecord,
   PoQueryParams,
   PoRecord,
   PoStatus,
@@ -158,5 +159,10 @@ export const poApi = {
   ) => {
     const res = await apiClient.put(`/updatePOReceived/${id}`, payload)
     return res.data
+  },
+
+  getPoHistory: async (poRef: string): Promise<PoHistoryRecord[]> => {
+    const res = await apiClient.post('/getPOHistory', { po_ref: poRef })
+    return extractArray<PoHistoryRecord>(res.data, ['data', 'history'])
   },
 }
