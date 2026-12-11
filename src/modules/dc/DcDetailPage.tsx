@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   ArrowLeft,
   Calendar,
@@ -5,6 +6,7 @@ import {
   Loader2,
   Package,
   Pencil,
+  Printer,
   UserRound,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -42,11 +44,13 @@ import {
 import { formatDateDDMMYYYY } from '@/lib/date-format'
 import type { DcStatus } from '@/types/dc'
 import { normalizeDcStatus } from './api/dcApi'
+import { DcReceiptDialog } from './components/DcReceiptDialog'
 import { useDcDetailQuery, useUpdateDcStatusMutation } from './hooks/useDc'
 
 export function DcDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const [slipOpen, setSlipOpen] = useState(false)
 
   const dcQuery = useDcDetailQuery(id)
   const statusMutation = useUpdateDcStatusMutation()
@@ -92,14 +96,25 @@ export function DcDetailPage() {
               Back to DC List
             </Button>
             {dc ? (
-              <Button
-                type="button"
-                onClick={() => navigate(`/dc/${dc.id}/edit`)}
-                className="bg-brand-gradient gap-2 text-white hover:opacity-95"
-              >
-                <Pencil className="size-4" />
-                Edit DC
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSlipOpen(true)}
+                  className="gap-2"
+                >
+                  <Printer className="size-4" />
+                  Delivery Challan
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => navigate(`/dc/${dc.id}/edit`)}
+                  className="bg-brand-gradient gap-2 text-white hover:opacity-95"
+                >
+                  <Pencil className="size-4" />
+                  Edit DC
+                </Button>
+              </>
             ) : null}
           </>
         }
@@ -264,6 +279,8 @@ export function DcDetailPage() {
           </Card>
         </div>
       )}
+
+      <DcReceiptDialog dcId={id ?? null} open={slipOpen} onOpenChange={setSlipOpen} />
     </div>
   )
 }

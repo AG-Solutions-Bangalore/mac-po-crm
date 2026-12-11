@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
+  BarChart3,
   Building2,
   ChevronDown,
   ClipboardList,
@@ -70,6 +71,12 @@ const NAV_ITEMS = [
     to: '/dc',
     icon: Truck,
     prefetch: () => import('@/modules/dc/DcListPage'),
+  },
+  {
+    label: 'Reports',
+    to: '/reports',
+    icon: BarChart3,
+    prefetch: () => import('@/modules/reports/ReportsPage'),
   },
 ]
 

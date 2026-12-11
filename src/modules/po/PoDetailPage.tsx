@@ -8,6 +8,7 @@ import {
   Package,
   PackageCheck,
   Pencil,
+  Printer,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -47,6 +48,7 @@ import {
   areAllOrderQuantitiesReceived,
   normalizePoStatus,
 } from './api/poApi'
+import { PoPurchaseSlipDialog } from './components/PoPurchaseSlipDialog'
 import { PoReceiveDialog } from './components/PoReceiveDialog'
 import { usePoDetailQuery, useUpdatePoStatusMutation } from './hooks/usePo'
 
@@ -54,6 +56,7 @@ export function PoDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [receiveOpen, setReceiveOpen] = useState(false)
+  const [slipOpen, setSlipOpen] = useState(false)
 
   const poQuery = usePoDetailQuery(id)
   const statusMutation = useUpdatePoStatusMutation()
@@ -107,6 +110,15 @@ export function PoDetailPage() {
             </Button>
             {po ? (
               <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSlipOpen(true)}
+                  className="gap-2"
+                >
+                  <Printer className="size-4" />
+                  Purchase Slip
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -319,6 +331,12 @@ export function PoDetailPage() {
         poId={id ?? null}
         open={receiveOpen}
         onOpenChange={setReceiveOpen}
+      />
+
+      <PoPurchaseSlipDialog
+        poId={id ?? null}
+        open={slipOpen}
+        onOpenChange={setSlipOpen}
       />
     </div>
   )

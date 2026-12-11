@@ -68,6 +68,11 @@ const DcFormPage = lazy(() =>
     default: m.DcFormPage,
   })),
 )
+const ReportsPage = lazy(() =>
+  import('@/modules/reports/ReportsPage').then((m) => ({
+    default: m.ReportsPage,
+  })),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -150,6 +155,7 @@ export function App() {
                       <Route path="dc/create" element={<DcFormPage />} />
                       <Route path="dc/:id" element={<DcDetailPage />} />
                       <Route path="dc/:id/edit" element={<DcFormPage />} />
+                      <Route path="reports" element={<ReportsPage />} />
                     </Route>
                   </Route>
 

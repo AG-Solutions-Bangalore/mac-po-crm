@@ -1,6 +1,7 @@
-import { useRef } from 'react'
-import { Loader2, Printer } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { FileDown, Loader2, Printer } from 'lucide-react'
 import { useReactToPrint } from 'react-to-print'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { formatDateDDMMYYYY } from '@/lib/date-format'
+import { generateReceiptPdf } from '@/lib/receipt-pdf'
 import { usePoDetailQuery } from '../hooks/usePo'
 
 interface PoPurchaseSlipDialogProps {
@@ -25,6 +27,7 @@ export function PoPurchaseSlipDialog({
   onOpenChange,
 }: PoPurchaseSlipDialogProps) {
   const slipRef = useRef<HTMLDivElement>(null)
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false)
   const { data: po, isLoading } = usePoDetailQuery(open ? poId : null)
 
   const handlePrint = useReactToPrint({
@@ -44,6 +47,68 @@ export function PoPurchaseSlipDialog({
     0,
   )
 
+  const handleDownloadPdf = async () => {
+    if (!po || isGeneratingPdf) return
+    setIsGeneratingPdf(true)
+    try {
+      await generateReceiptPdf({
+        fileNameBase: po.po_ref
+          ? `Purchase-Slip-${po.po_ref}`
+          : `Purchase-Slip-${po.id}`,
+        heading: 'PURCHASE SLIP',
+        reference: po.po_ref || po.po_no || `PO #${po.id}`,
+        dateLabel: `Date: ${formatDateDDMMYYYY(po.po_date)}`,
+        statusLabel: `Status: ${po.po_status || po.status || 'Pending'}`,
+        metaSections: [
+          {
+            title: 'Vendor Details',
+            lines: [
+              po.vendor_name || '—',
+              ...(po.vendor_contact_name
+                ? [
+                    `Contact: ${String(po.vendor_contact_name)}${po.vendor_contact_mobile ? ` (${String(po.vendor_contact_mobile)})` : ''}`,
+                  ]
+                : []),
+              ...(po.vendor_gst ? [`GST: ${String(po.vendor_gst)}`] : []),
+              ...(po.vendor_state ? [`State: ${String(po.vendor_state)}`] : []),
+            ],
+          },
+          {
+            title: 'Order Reference',
+            lines: [
+              `Project Ref: ${po.project_ref || '—'}`,
+              ...(po.year ? [`Financial Year: ${po.year}`] : []),
+              `Remarks: ${po.po_remarks || '—'}`,
+            ],
+          },
+        ],
+        columns: [
+          { header: 'Sl No', fraction: 0.08 },
+          { header: 'Product Name', fraction: 0.42 },
+          { header: 'Order Qty', align: 'right', fraction: 0.17 },
+          { header: 'Received Qty', align: 'right', fraction: 0.17 },
+          { header: 'Status', fraction: 0.16 },
+        ],
+        rows: orderedSubs.map((sub, idx) => [
+          idx + 1,
+          sub.product_name || `Product #${sub.po_sub_product_id}`,
+          sub.po_sub_order_qnty ?? 0,
+          sub.po_sub_received_qnty ?? 0,
+          sub.po_sub_status || 'Pending',
+        ]),
+        totalRow: {
+          label: 'Total Ordered Quantity',
+          spanColumns: 2,
+          cells: { 2: totalOrderQty },
+        },
+      })
+    } catch {
+      toast.error('Failed to download purchase slip PDF. Please try again.')
+    } finally {
+      setIsGeneratingPdf(false)
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
@@ -53,7 +118,7 @@ export function PoPurchaseSlipDialog({
             Purchase Slip
           </DialogTitle>
           <DialogDescription>
-            Preview and print purchase order slip.
+            Preview, print or download purchase order slip as PDF.
           </DialogDescription>
         </DialogHeader>
 
@@ -225,8 +290,22 @@ export function PoPurchaseSlipDialog({
           </Button>
           <Button
             type="button"
+            variant="outline"
+            onClick={() => void handleDownloadPdf()}
+            disabled={isLoading || !po || isGeneratingPdf}
+            className="gap-2"
+          >
+            {isGeneratingPdf ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <FileDown className="size-4" />
+            )}
+            {isGeneratingPdf ? 'Preparing PDF...' : 'Download PDF'}
+          </Button>
+          <Button
+            type="button"
             onClick={() => handlePrint()}
-            disabled={isLoading || !po}
+            disabled={isLoading || !po || isGeneratingPdf}
             className="bg-brand-gradient gap-2 text-white hover:opacity-95"
           >
             <Printer className="size-4" />

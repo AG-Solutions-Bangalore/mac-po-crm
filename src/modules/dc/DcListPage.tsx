@@ -6,6 +6,7 @@ import {
   History,
   Loader2,
   Pencil,
+  Printer,
   RefreshCw,
   Search,
   Truck,
@@ -43,6 +44,7 @@ import { useCyearsQuery } from '@/modules/po'
 import type { DcStatus } from '@/types/dc'
 import { normalizeDcStatus } from './api/dcApi'
 import { DcHistoryDialog } from './components/DcHistoryDialog'
+import { DcReceiptDialog } from './components/DcReceiptDialog'
 import { useDcListQuery, useUpdateDcStatusMutation } from './hooks/useDc'
 
 const DC_TABS = [
@@ -74,6 +76,8 @@ export function DcListPage() {
   const [page, setPage] = useState(1)
   const [historyDcRef, setHistoryDcRef] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [slipDcId, setSlipDcId] = useState<string | number | null>(null)
+  const [slipOpen, setSlipOpen] = useState(false)
   const [updatingStatusId, setUpdatingStatusId] = useState<
     string | number | null
   >(null)
@@ -357,6 +361,19 @@ export function DcListPage() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => {
+                                  setSlipDcId(dc.id)
+                                  setSlipOpen(true)
+                                }}
+                                aria-label={`Delivery challan for DC ${dc.dc_ref || dc.id}`}
+                                title="Delivery Challan"
+                              >
+                                <Printer className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
                                   setHistoryDcRef(dc.dc_ref || dc.dc_no || null)
                                   setHistoryOpen(true)
                                 }}
@@ -424,6 +441,12 @@ export function DcListPage() {
         dcRef={historyDcRef}
         open={historyOpen}
         onOpenChange={setHistoryOpen}
+      />
+
+      <DcReceiptDialog
+        dcId={slipDcId}
+        open={slipOpen}
+        onOpenChange={setSlipOpen}
       />
     </div>
   )
