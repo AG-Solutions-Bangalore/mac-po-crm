@@ -1,28 +1,78 @@
+import { lazy, Suspense } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ThemeProvider, useTheme } from '@/lib/theme'
-import {
-  AuthProvider,
-  ForgotPasswordPage,
-  LoginPage,
-  ProtectedRoute,
-} from '@/modules/auth'
-import { VendorsPage } from '@/modules/vendors'
-import { ProjectsPage, ProjectSummaryPage } from '@/modules/projects'
-import { PoDetailPage, PoFormPage, PoListPage } from '@/modules/po'
-import { DashboardPage } from '@/modules/dashboard/DashboardPage'
+import { AuthProvider, ProtectedRoute } from '@/modules/auth'
+
+const LoginPage = lazy(() =>
+  import('@/modules/auth/pages/LoginPage').then((m) => ({
+    default: m.LoginPage,
+  })),
+)
+const ForgotPasswordPage = lazy(() =>
+  import('@/modules/auth/pages/ForgotPasswordPage').then((m) => ({
+    default: m.ForgotPasswordPage,
+  })),
+)
+const DashboardPage = lazy(() =>
+  import('@/modules/dashboard/DashboardPage').then((m) => ({
+    default: m.DashboardPage,
+  })),
+)
+const VendorsPage = lazy(() =>
+  import('@/modules/vendors/VendorsPage').then((m) => ({
+    default: m.VendorsPage,
+  })),
+)
+const ProjectsPage = lazy(() =>
+  import('@/modules/projects/ProjectsPage').then((m) => ({
+    default: m.ProjectsPage,
+  })),
+)
+const ProjectSummaryPage = lazy(() =>
+  import('@/modules/projects/ProjectSummaryPage').then((m) => ({
+    default: m.ProjectSummaryPage,
+  })),
+)
+const PoListPage = lazy(() =>
+  import('@/modules/po/PoListPage').then((m) => ({
+    default: m.PoListPage,
+  })),
+)
+const PoDetailPage = lazy(() =>
+  import('@/modules/po/PoDetailPage').then((m) => ({
+    default: m.PoDetailPage,
+  })),
+)
+const PoFormPage = lazy(() =>
+  import('@/modules/po/PoFormPage').then((m) => ({
+    default: m.PoFormPage,
+  })),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
+      staleTime: 1000 * 60,
+      gcTime: 1000 * 60 * 10,
     },
   },
 })
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[45dvh] items-center justify-center gap-2.5 text-sm text-muted-foreground">
+      <Loader2 className="size-5 animate-spin text-primary" />
+      <span>Loading...</span>
+    </div>
+  )
+}
 
 function ThemedToaster() {
   const { theme } = useTheme()
@@ -54,28 +104,42 @@ export function App() {
         <AuthProvider>
           <TooltipProvider>
             <BrowserRouter>
-              <Routes>
-                {/* Public Auth Routes */}
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  {/* Public Auth Routes */}
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route
+                    path="/forgot-password"
+                    element={<ForgotPasswordPage />}
+                  />
 
-                {/* Protected CRM Routes */}
-                <Route element={<ProtectedRoute />}>
-                  <Route element={<AppLayout />}>
-                    <Route index element={<Navigate to="/dashboard" replace />} />
-                    <Route path="dashboard" element={<DashboardPage />} />
-                    <Route path="vendors" element={<VendorsPage />} />
-                    <Route path="projects" element={<ProjectsPage />} />
-                    <Route path="projects/:id" element={<ProjectSummaryPage />} />
-                    <Route path="po" element={<PoListPage />} />
-                    <Route path="po/create" element={<PoFormPage />} />
-                    <Route path="po/:id" element={<PoDetailPage />} />
-                    <Route path="po/:id/edit" element={<PoFormPage />} />
+                  {/* Protected CRM Routes */}
+                  <Route element={<ProtectedRoute />}>
+                    <Route element={<AppLayout />}>
+                      <Route
+                        index
+                        element={<Navigate to="/dashboard" replace />}
+                      />
+                      <Route path="dashboard" element={<DashboardPage />} />
+                      <Route path="vendors" element={<VendorsPage />} />
+                      <Route path="projects" element={<ProjectsPage />} />
+                      <Route
+                        path="projects/:id"
+                        element={<ProjectSummaryPage />}
+                      />
+                      <Route path="po" element={<PoListPage />} />
+                      <Route path="po/create" element={<PoFormPage />} />
+                      <Route path="po/:id" element={<PoDetailPage />} />
+                      <Route path="po/:id/edit" element={<PoFormPage />} />
+                    </Route>
                   </Route>
-                </Route>
 
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
-              </Routes>
+                  <Route
+                    path="*"
+                    element={<Navigate to="/dashboard" replace />}
+                  />
+                </Routes>
+              </Suspense>
             </BrowserRouter>
             <ThemedToaster />
           </TooltipProvider>

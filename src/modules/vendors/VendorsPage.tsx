@@ -13,6 +13,7 @@ import {
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -64,10 +65,12 @@ export function VendorsPage() {
     setPage(1)
   }, [urlQuery])
 
+  const debouncedSearch = useDebouncedValue(search, 280)
+
   const { data, isLoading, isFetching, isError, refetch } = useVendorsQuery({
     page,
     per_page: 15,
-    search,
+    search: debouncedSearch,
     vendor_status: statusFilter,
   })
 

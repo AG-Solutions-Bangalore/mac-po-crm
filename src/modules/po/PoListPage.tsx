@@ -21,6 +21,7 @@ import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -85,10 +86,12 @@ export function PoListPage() {
     string | number | null
   >(null)
 
+  const debouncedSearch = useDebouncedValue(search, 280)
+
   const { data: cyearList = [] } = useCyearsQuery()
   const { data, isLoading, isFetching, isError, refetch } = usePoListQuery({
     page,
-    search,
+    search: debouncedSearch,
     year: yearFilter,
     status: statusTab,
   })

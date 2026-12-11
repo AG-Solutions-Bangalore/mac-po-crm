@@ -3,6 +3,7 @@ import { CheckCircle2, FolderKanban, RefreshCw } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { ProjectListTable } from './components/ProjectListTable'
 import {
   useCompleteProjectsQuery,
@@ -18,14 +19,17 @@ export function ProjectsPage() {
   const [completeSearch, setCompleteSearch] = useState('')
   const [completePage, setCompletePage] = useState(1)
 
+  const debouncedOngoingSearch = useDebouncedValue(ongoingSearch, 280)
+  const debouncedCompleteSearch = useDebouncedValue(completeSearch, 280)
+
   const ongoingQuery = useOngoingProjectsQuery({
     page: ongoingPage,
-    search: ongoingSearch,
+    search: debouncedOngoingSearch,
   })
 
   const completeQuery = useCompleteProjectsQuery({
     page: completePage,
-    search: completeSearch,
+    search: debouncedCompleteSearch,
   })
 
   const isRefreshing =

@@ -43,10 +43,30 @@ import { cn } from '@/lib/utils'
 import { ChangePasswordDialog, useAuth } from '@/modules/auth'
 
 const NAV_ITEMS = [
-  { label: 'Overview', to: '/dashboard', icon: LayoutDashboard },
-  { label: 'Vendors', to: '/vendors', icon: Building2 },
-  { label: 'Projects', to: '/projects', icon: FolderKanban },
-  { label: 'Purchase Orders', to: '/po', icon: ClipboardList },
+  {
+    label: 'Overview',
+    to: '/dashboard',
+    icon: LayoutDashboard,
+    prefetch: () => import('@/modules/dashboard/DashboardPage'),
+  },
+  {
+    label: 'Vendors',
+    to: '/vendors',
+    icon: Building2,
+    prefetch: () => import('@/modules/vendors/VendorsPage'),
+  },
+  {
+    label: 'Projects',
+    to: '/projects',
+    icon: FolderKanban,
+    prefetch: () => import('@/modules/projects/ProjectsPage'),
+  },
+  {
+    label: 'Purchase Orders',
+    to: '/po',
+    icon: ClipboardList,
+    prefetch: () => import('@/modules/po/PoListPage'),
+  },
 ]
 
 export function AppLayout() {
@@ -306,13 +326,19 @@ export function AppLayout() {
           aria-label="Quick icon rail"
         >
           <div className="apple-glass flex flex-col items-center gap-2 rounded-full p-2">
-            {NAV_ITEMS.map(({ label, to, icon: Icon }) => (
+            {NAV_ITEMS.map(({ label, to, icon: Icon, prefetch }) => (
               <Tooltip key={to}>
                 <TooltipTrigger
                   render={
                     <NavLink
                       to={to}
                       aria-label={label}
+                      onMouseEnter={() => {
+                        void prefetch()
+                      }}
+                      onFocus={() => {
+                        void prefetch()
+                      }}
                       className={({ isActive }) =>
                         cn(
                           'flex size-10 items-center justify-center rounded-full transition-all duration-200',
