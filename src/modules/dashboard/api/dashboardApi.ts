@@ -7,6 +7,14 @@ export interface PoDashboardGraph1Item {
   cancel_count: string | number
 }
 
+export interface PoDashboardGraph2Item {
+  year: string
+  pending_count: string | number
+  accept_count: string | number
+  complete_count: string | number
+  cancel_count: string | number
+}
+
 export interface PoDashboardData {
   all_po_count?: number
   pending_count?: number
@@ -18,7 +26,7 @@ export interface PoDashboardData {
   complete_dc_count?: number
   cancel_dc_count?: number
   graph1?: PoDashboardGraph1Item[]
-  graph2?: unknown[]
+  graph2?: PoDashboardGraph2Item[]
   [key: string]: unknown
 }
 
