@@ -2,7 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
-@import "blobatar/motion.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -225,9 +224,9 @@
 }
 
 .dark {
-  --background: #0B0E14;
+  --background: #090a0b;
   --foreground: #F3F4F6;
-  --card: #131822;
+  --card: #111315;
   --card-foreground: #F3F4F6;
   --popover: #161C28;
   --popover-foreground: #F3F4F6;

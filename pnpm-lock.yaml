@@ -11,9 +11,6 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@blobatar/react':
-        specifier: ^2.7.0
-        version: 2.7.0(blobatar@2.7.0(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/geist':
         specifier: ^5.3.1
         version: 5.3.1
@@ -29,9 +26,6 @@ importers:
       axios:
         specifier: ^1.22.0
         version: 1.22.0
-      blobatar:
-        specifier: ^2.7.0
-        version: 2.7.0(react@19.3.1)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -269,12 +263,6 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
-
-  '@blobatar/react@2.7.0':
-    resolution: {integrity: sha512-rysDM1+2qoeIwIezVw/em+ZxOMyqqjqJOGNEvtOOU1nFp0jmzyEjlXtJTDM6xPKamq59pq6wcG9+mHIUZV572A==}
-    peerDependencies:
-      blobatar: 2.x
-      react: '>=18'
 
   '@dotenvx/dotenvx@1.75.1':
     resolution: {integrity: sha512-/BITOC9dmS/edY2zQwZNicQ059O6RKabtQfyEafV0nGtfYRNHYy1DIPiYVcov40+tob9hfmBnbR963dS+EQ1DQ==}
@@ -935,17 +923,6 @@ packages:
     resolution: {integrity: sha512-eIcauK+vxL4+QPckplIkzxBlJtVec3UlcoOQJIDr43rq+SmUTdfw/qzGx7MqjBYoE5VbwyZU4QYP7qlm9wI+9w==}
     engines: {node: '>=6.0.0'}
     hasBin: true
-
-  blobatar@2.7.0:
-    resolution: {integrity: sha512-tL1p2J3dXE/Z9U/ITwHqU7HBHmTH+Am+hif1J1hWAhvFT1VYC2HG+eXtN7081yuY+L2lrp9bs/VaF7dVH3S2jw==}
-    peerDependencies:
-      react: '>=18'
-      vue: '>=3'
-    peerDependenciesMeta:
-      react:
-        optional: true
-      vue:
-        optional: true
 
   brace-expansion@5.1.4:
     resolution: {integrity: sha512-67xbBmHsLUybwUsV3GakzDq/IcaE7bdwqj3BVasf47RkxthHS8jWUTDVydoODGiIUJbsgqDlII9SAIA83YlfHQ==}
@@ -2203,11 +2180,6 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@blobatar/react@2.7.0(blobatar@2.7.0(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      blobatar: 2.7.0(react@19.3.1)
-      react: 19.3.1
-
   '@dotenvx/dotenvx@1.75.1':
     dependencies:
       '@dotenvx/primitives': 0.8.0
@@ -2687,10 +2659,6 @@ snapshots:
   balanced-match@4.0.4: {}
 
   baseline-browser-mapping@2.11.43: {}
-
-  blobatar@2.7.0(react@19.3.1):
-    optionalDependencies:
-      react: 19.3.1
 
   brace-expansion@5.1.4:
     dependencies:

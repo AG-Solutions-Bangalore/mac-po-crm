@@ -378,16 +378,7 @@ function PoFormInner({
                   </SelectContent>
                 </Select>
               </div>
-            ) : (
-              <div className="space-y-1.5">
-                <Label>Project Reference</Label>
-                <Input
-                  value={projectRef || '—'}
-                  readOnly
-                  disabled
-                />
-              </div>
-            )}
+            ) : null}
 
             <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
               <Label htmlFor="po_remarks">Remarks</Label>

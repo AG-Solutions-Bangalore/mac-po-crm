@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react'
 import {
   ArrowUpRight,
-  Building2,
-  CheckCircle2,
   ClipboardList,
   Clock,
-  FolderKanban,
   Plus,
+  Truck,
 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -19,53 +17,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/modules/auth'
-import { normalizePoStatus } from '@/modules/po/api/poApi'
-import { usePoListQuery } from '@/modules/po/hooks/usePo'
-import {
-  useCompleteProjectsQuery,
-  useOngoingProjectsQuery,
-} from '@/modules/projects/hooks/useProjects'
-import { useVendorsQuery } from '@/modules/vendors/hooks/useVendors'
+import { usePoDashboardQuery } from './hooks/useDashboard'
 
 function getGreeting(): string {
   const hour = new Date().getHours()
   if (hour < 12) return 'Good morning'
   if (hour < 17) return 'Good afternoon'
   return 'Good evening'
-}
-
-function StatusPill({ status }: { status: string }) {
-  const normalized = normalizePoStatus(status)
-  const styles =
-    normalized === 'Received'
-      ? {
-          wrap: 'bg-status-approved-bg text-status-approved',
-          dot: 'bg-status-approved',
-        }
-      : normalized === 'Cancel'
-        ? {
-            wrap: 'bg-status-canceled-bg text-status-canceled',
-            dot: 'bg-status-canceled',
-          }
-        : {
-            wrap: 'bg-status-pending-bg text-status-pending',
-            dot: 'bg-status-pending',
-          }
-
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold',
-        styles.wrap,
-      )}
-    >
-      <span className={cn('size-1.5 rounded-full', styles.dot)} />
-      {normalized}
-    </span>
-  )
 }
 
 export function DashboardPage() {
@@ -75,71 +35,21 @@ export function DashboardPage() {
   const [hoveredBar, setHoveredBar] = useState<string | null>(null)
   const [hoveredSegment, setHoveredSegment] = useState<string | null>(null)
 
-  const allPoQuery = usePoListQuery({
-    page: 1,
-    search: '',
-    year: 'all',
-    status: 'all',
-  })
-  const pendingPoQuery = usePoListQuery({
-    page: 1,
-    per_page: 1,
-    search: '',
-    year: 'all',
-    status: 'Pending',
-  })
-  const receivedPoQuery = usePoListQuery({
-    page: 1,
-    per_page: 1,
-    search: '',
-    year: 'all',
-    status: 'Received',
-  })
-  const canceledPoQuery = usePoListQuery({
-    page: 1,
-    per_page: 1,
-    search: '',
-    year: 'all',
-    status: 'Cancel',
-  })
+  const poDashboardQuery = usePoDashboardQuery()
+  const dash = poDashboardQuery.data
 
-  const allVendorsQuery = useVendorsQuery({
-    page: 1,
-    per_page: 1,
-    search: '',
-    vendor_status: 'all',
-  })
-  const activeVendorsQuery = useVendorsQuery({
-    page: 1,
-    per_page: 1,
-    search: '',
-    vendor_status: 'Active',
-  })
+  const totalPos = Number(dash?.all_po_count ?? 0)
+  const pendingPos = Number(dash?.pending_count ?? 0)
+  const receivedPos = Number(dash?.received_po_count ?? 0)
+  const canceledPos = Number(dash?.cancel_po_count ?? 0)
 
-  const ongoingProjectsQuery = useOngoingProjectsQuery({
-    page: 1,
-    per_page: 1,
-    search: '',
-  })
-  const completeProjectsQuery = useCompleteProjectsQuery({
-    page: 1,
-    per_page: 1,
-    search: '',
-  })
+  const totalDcs = Number(dash?.all_dc_count ?? 0)
+  const pendingDcs = Number(dash?.pending_dc_count ?? 0)
+  const acceptDcs = Number(dash?.accept_dc_count ?? 0)
+  const completeDcs = Number(dash?.complete_dc_count ?? 0)
+  const cancelDcs = Number(dash?.cancel_dc_count ?? 0)
 
-  const totalPos = allPoQuery.data?.total ?? 0
-  const pendingPos = pendingPoQuery.data?.total ?? 0
-  const receivedPos = receivedPoQuery.data?.total ?? 0
-  const canceledPos = canceledPoQuery.data?.total ?? 0
-  const totalVendors = allVendorsQuery.data?.total ?? 0
-  const activeVendors = activeVendorsQuery.data?.total ?? 0
-  const ongoingProjects = ongoingProjectsQuery.data?.total ?? 0
-  const completeProjects = completeProjectsQuery.data?.total ?? 0
-
-  const recentPos = useMemo(
-    () => (allPoQuery.data?.items ?? []).slice(0, 6),
-    [allPoQuery.data?.items],
-  )
+  const graph1 = useMemo(() => dash?.graph1 ?? [], [dash?.graph1])
 
   const barMetrics = useMemo(() => {
     const items = [
@@ -165,17 +75,17 @@ export function DashboardPage() {
         barClass: 'bg-rose-400/90 hover:bg-rose-500',
       },
       {
-        label: 'Ongoing Proj',
-        detail: 'Active pipeline',
-        to: '/projects',
-        value: ongoingProjects,
+        label: 'Pending DCs',
+        detail: 'Awaiting acceptance',
+        to: '/dc',
+        value: pendingDcs,
         barClass: 'bg-sky-400/90 hover:bg-sky-500',
       },
       {
-        label: 'Done Proj',
-        detail: 'Completed projects',
-        to: '/projects',
-        value: completeProjects,
+        label: 'Done DCs',
+        detail: 'Completed challans',
+        to: '/dc',
+        value: completeDcs,
         barClass: 'bg-emerald-400/90 hover:bg-emerald-500',
       },
     ]
@@ -184,7 +94,7 @@ export function DashboardPage() {
       ...item,
       pct: Math.max(Math.round((item.value / maxVal) * 100), 12),
     }))
-  }, [pendingPos, receivedPos, canceledPos, ongoingProjects, completeProjects])
+  }, [pendingPos, receivedPos, canceledPos, pendingDcs, completeDcs])
 
   const donutSegments = useMemo(() => {
     const total = Math.max(pendingPos + receivedPos + canceledPos, 1)
@@ -252,18 +162,18 @@ export function DashboardPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <Button
             variant="outline"
-            onClick={() => navigate('/vendors')}
+            onClick={() => navigate('/dc')}
             className="h-10 rounded-full border-border/80 bg-card px-4 text-sm font-medium"
           >
-            <Building2 className="mr-1.5 size-4" />
-            Manage Vendors
+            <Truck className="mr-1.5 size-4" />
+            Delivery Challans
           </Button>
           <Button
-            onClick={() => navigate('/po/create')}
+            onClick={() => navigate('/po')}
             className="bg-brand-gradient h-10 rounded-full px-5 text-sm font-semibold text-white shadow-md shadow-primary/20 hover:opacity-95"
           >
             <Plus className="mr-1.5 size-4" />
-            New Purchase Order
+            Purchase Orders
           </Button>
         </div>
       </div>
@@ -305,62 +215,61 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Total Vendors */}
+        {/* Total DCs */}
         <Card
-          onClick={() => navigate('/vendors')}
+          onClick={() => navigate('/dc')}
           className="card-enter stagger-2 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
         >
           <CardContent className="flex flex-col justify-between gap-4 px-5 py-1">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-muted-foreground">
-                  Total Vendors
+                  Total DCs
                 </p>
                 <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
-                  {totalVendors.toLocaleString()}
+                  {totalDcs.toLocaleString()}
                 </p>
               </div>
               <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-primary">
-                <Building2 className="size-5" />
+                <Truck className="size-5" />
               </div>
             </div>
 
             <div className="flex items-center justify-between text-xs">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-status-approved-bg px-2.5 py-0.5 font-semibold text-status-approved">
                 <span className="size-1.5 rounded-full bg-status-approved" />
-                {activeVendors} Active
+                {completeDcs} Completed
               </span>
-              <span className="text-muted-foreground">Suppliers</span>
+              <span className="text-muted-foreground">{acceptDcs} Accepted</span>
             </div>
           </CardContent>
         </Card>
 
-        {/* Ongoing Projects */}
+        {/* Pending DCs */}
         <Card
-          onClick={() => navigate('/projects')}
+          onClick={() => navigate('/dc')}
           className="card-enter stagger-3 cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
         >
           <CardContent className="flex flex-col justify-between gap-4 px-5 py-1">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-medium text-muted-foreground">
-                  Ongoing Projects
+                  Pending DCs
                 </p>
                 <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
-                  {ongoingProjects.toLocaleString()}
+                  {pendingDcs.toLocaleString()}
                 </p>
               </div>
               <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-status-ongoing-bg text-status-ongoing">
-                <FolderKanban className="size-5" />
+                <Clock className="size-5" />
               </div>
             </div>
 
             <div className="flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-status-completed-bg px-2.5 py-0.5 font-semibold text-status-completed">
-                <CheckCircle2 className="size-3" />
-                {completeProjects} Completed
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-status-canceled-bg px-2.5 py-0.5 font-semibold text-status-canceled">
+                {cancelDcs} Canceled
               </span>
-              <span className="text-muted-foreground">Active pipeline</span>
+              <span className="text-muted-foreground">Dispatch queue</span>
             </div>
           </CardContent>
         </Card>
@@ -601,15 +510,15 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      {/* Bottom Bento Row: Recent Purchase Orders */}
+      {/* Bottom Bento Row: Yearly PO Summary (graph1) */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <div>
             <CardTitle className="text-base font-semibold">
-              Recent Purchase Orders
+              Yearly Purchase Order Summary
             </CardTitle>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Latest purchase orders issued across your projects
+              Breakdown by financial year from po-dashboard
             </p>
           </div>
           <Button
@@ -622,82 +531,50 @@ export function DashboardPage() {
           </Button>
         </CardHeader>
         <CardContent>
-          {allPoQuery.isLoading ? (
+          {poDashboardQuery.isLoading ? (
             <div className="flex h-36 items-center justify-center text-sm text-muted-foreground">
-              Loading recent purchase orders...
+              Loading dashboard summary...
             </div>
-          ) : recentPos.length === 0 ? (
+          ) : graph1.length === 0 ? (
             <div className="flex h-36 flex-col items-center justify-center gap-2 text-center">
               <p className="text-sm font-medium text-foreground">
-                No purchase orders yet
+                No yearly summary data available
               </p>
-              <Button
-                size="sm"
-                onClick={() => navigate('/po/create')}
-                className="rounded-full"
-              >
-                <Plus className="mr-1 size-3.5" />
-                Create your first PO
-              </Button>
             </div>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-border/50">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>PO Reference</TableHead>
-                    <TableHead>Vendor</TableHead>
-                    <TableHead>Project</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead className="text-right">Status</TableHead>
+                    <TableHead>Financial Year</TableHead>
+                    <TableHead className="text-right">Pending</TableHead>
+                    <TableHead className="text-right">Received</TableHead>
+                    <TableHead className="text-right">Canceled</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {recentPos.map((po, idx) => {
-                    const vendorLabel = po.vendor_name || 'Vendor'
-                    const initials = vendorLabel
-                      .split(/\s+/)
-                      .slice(0, 2)
-                      .map((w) => w[0]?.toUpperCase() ?? '')
-                      .join('')
-                    return (
-                      <TableRow
-                        key={po.id}
-                        onClick={() => navigate(`/po/${po.id}`)}
-                        style={{ animationDelay: `${Math.min(idx * 35, 280)}ms` }}
-                        className="row-enter cursor-pointer"
-                      >
-                        <TableCell>
-                          <span className="inline-flex items-center rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-primary">
-                            {po.po_ref || po.po_no || `PO-${po.id}`}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2.5">
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-bold text-foreground">
-                              {initials || 'V'}
-                            </span>
-                            <span className="font-medium text-foreground">
-                              {vendorLabel}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {po.project_ref_rev ||
-                            po.project_ref ||
-                            po.quotation_ref ||
-                            po.project_name ||
-                            '—'}
-                        </TableCell>
-                        <TableCell className="text-muted-foreground tabular-nums">
-                          {po.po_date ? formatDateDDMMYYYY(po.po_date) : '—'}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <StatusPill status={po.po_status ?? po.status ?? ''} />
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
+                  {graph1.map((row, idx) => (
+                    <TableRow
+                      key={row.year}
+                      style={{ animationDelay: `${Math.min(idx * 35, 280)}ms` }}
+                      className="row-enter"
+                    >
+                      <TableCell>
+                        <span className="inline-flex items-center rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-primary">
+                          FY {row.year}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums text-status-pending">
+                        {row.pending_count}
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums text-status-approved">
+                        {row.received_count}
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums text-status-canceled">
+                        {row.cancel_count}
+                      </TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             </div>

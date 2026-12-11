@@ -11,13 +11,11 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@blobatar/react": "^2.7.0",
     "@fontsource-variable/geist": "^5.3.1",
     "@paper-design/shaders-react": "^0.0.84",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.6",
     "axios": "^1.22.0",
-    "blobatar": "^2.7.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",

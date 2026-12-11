@@ -8,6 +8,7 @@ import {
   Mail,
   Package,
   Phone,
+  Truck,
   UserRound,
 } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -132,23 +133,42 @@ export function ProjectSummaryPage() {
               Back to Projects
             </Button>
             {project ? (
-              <Button
-                type="button"
-                onClick={() =>
-                  navigate(id ? `/po/create?revId=${id}` : '/po/create', {
-                    state: {
-                      project_ref: project.quotation_ref ?? '',
-                      project_ref_rev: project.quotation_ref_rev ?? '',
-                      summaryProducts: productSummaryRows,
-                    },
-                  })
-                }
-                disabled={summaryQuery.isLoading}
-                className="bg-brand-gradient gap-2 text-white shadow-sm hover:opacity-95"
-              >
-                <ClipboardPlus className="size-4" />
-                Create PO
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    navigate(id ? `/dc/create?revId=${id}` : '/dc/create', {
+                      state: {
+                        project_ref: project.quotation_ref ?? '',
+                        project_ref_rev: project.quotation_ref_rev ?? '',
+                      },
+                    })
+                  }
+                  disabled={summaryQuery.isLoading}
+                  className="gap-2"
+                >
+                  <Truck className="size-4" />
+                  Create DC
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() =>
+                    navigate(id ? `/po/create?revId=${id}` : '/po/create', {
+                      state: {
+                        project_ref: project.quotation_ref ?? '',
+                        project_ref_rev: project.quotation_ref_rev ?? '',
+                        summaryProducts: productSummaryRows,
+                      },
+                    })
+                  }
+                  disabled={summaryQuery.isLoading}
+                  className="bg-brand-gradient gap-2 text-white shadow-sm hover:opacity-95"
+                >
+                  <ClipboardPlus className="size-4" />
+                  Create PO
+                </Button>
+              </>
             ) : null}
           </>
         }

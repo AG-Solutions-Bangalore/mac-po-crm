@@ -53,6 +53,21 @@ const PoFormPage = lazy(() =>
     default: m.PoFormPage,
   })),
 )
+const DcListPage = lazy(() =>
+  import('@/modules/dc/DcListPage').then((m) => ({
+    default: m.DcListPage,
+  })),
+)
+const DcDetailPage = lazy(() =>
+  import('@/modules/dc/DcDetailPage').then((m) => ({
+    default: m.DcDetailPage,
+  })),
+)
+const DcFormPage = lazy(() =>
+  import('@/modules/dc/DcFormPage').then((m) => ({
+    default: m.DcFormPage,
+  })),
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -131,6 +146,10 @@ export function App() {
                       <Route path="po/create" element={<PoFormPage />} />
                       <Route path="po/:id" element={<PoDetailPage />} />
                       <Route path="po/:id/edit" element={<PoFormPage />} />
+                      <Route path="dc" element={<DcListPage />} />
+                      <Route path="dc/create" element={<DcFormPage />} />
+                      <Route path="dc/:id" element={<DcDetailPage />} />
+                      <Route path="dc/:id/edit" element={<DcFormPage />} />
                     </Route>
                   </Route>
 

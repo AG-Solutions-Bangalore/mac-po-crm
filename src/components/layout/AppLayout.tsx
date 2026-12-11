@@ -10,11 +10,9 @@ import {
   Menu,
   Plus,
   Search,
+  Truck,
   X,
 } from 'lucide-react'
-import { Blobatar } from '@blobatar/react'
-import { useGaze } from '@blobatar/react/gaze'
-import { happy } from 'blobatar/expression'
 import {
   NavLink,
   Outlet,
@@ -67,6 +65,12 @@ const NAV_ITEMS = [
     icon: ClipboardList,
     prefetch: () => import('@/modules/po/PoListPage'),
   },
+  {
+    label: 'DC',
+    to: '/dc',
+    icon: Truck,
+    prefetch: () => import('@/modules/dc/DcListPage'),
+  },
 ]
 
 export function AppLayout() {
@@ -80,9 +84,15 @@ export function AppLayout() {
     () => searchParams.get('q') ?? '',
   )
   const searchRef = useRef<HTMLInputElement>(null)
-  const { ref: avatarGazeRef } = useGaze({ travel: 3, lookAt: 'pointer' })
 
   const displayName = user?.name || user?.username || 'Admin'
+  const initials =
+    displayName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'A'
 
   useEffect(() => {
     if (location.pathname === '/vendors') {
@@ -187,24 +197,8 @@ export function AppLayout() {
                   />
                 }
               >
-                <div className="flex size-7.5 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
-                  <Blobatar
-                    ref={avatarGazeRef}
-                    name={displayName}
-                    size={30}
-                    background="circle"
-                    hue={220}
-                    tone={0.25}
-                    traits={{
-                      shape: 0.1,
-                      'eye.ratio': 0,
-                      'face.x': 0.5,
-                      'face.y': 0.48,
-                    }}
-                    expression={happy}
-                    animate="always"
-                    className="block size-7.5"
-                  />
+                <div className="bg-brand-gradient flex size-7.5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-xs">
+                  {initials}
                 </div>
                 <div className="hidden text-left leading-tight sm:block">
                   <p className="text-xs font-semibold text-foreground">
