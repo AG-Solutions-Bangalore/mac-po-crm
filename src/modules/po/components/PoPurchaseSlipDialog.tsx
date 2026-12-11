@@ -73,13 +73,20 @@ export function PoPurchaseSlipDialog({
           >
             {/* Slip Header */}
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                  Mac PO CRM
-                </p>
-                <h2 className="mt-0.5 text-xl font-bold tracking-tight text-slate-900">
-                  PURCHASE SLIP
-                </h2>
+              <div className="flex items-center gap-3">
+                <img
+                  src="/logo.png"
+                  alt="Mac PO CRM"
+                  className="size-10 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
+                />
+                <div>
+                  <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    Mac PO CRM
+                  </p>
+                  <h2 className="mt-0.5 text-xl font-bold tracking-tight text-slate-900">
+                    PURCHASE SLIP
+                  </h2>
+                </div>
               </div>
               <div className="text-right text-xs">
                 <p className="font-semibold text-slate-900">

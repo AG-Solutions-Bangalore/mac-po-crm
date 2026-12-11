@@ -53,7 +53,6 @@ export function AppLayout() {
   )
   const searchRef = useRef<HTMLInputElement>(null)
   const { ref: avatarGazeRef } = useGaze({ travel: 3, lookAt: 'pointer' })
-  const { ref: logoGazeRef } = useGaze({ travel: 3, lookAt: 'pointer' })
 
   const displayName = user?.name || user?.username || 'Admin'
 
@@ -94,25 +93,11 @@ export function AppLayout() {
       <div className="relative z-10">
         <div className="flex items-center justify-between px-4 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-10 shrink-0 items-center justify-center">
-              <Blobatar
-                ref={logoGazeRef}
-                name="mac-po-cloud"
-                size={40}
-                background={false}
-                hue={275}
-                tone={0.25}
-                traits={{
-                  shape: 0.8,
-                  'eye.ratio': 0,
-                  'face.x': 0.5,
-                  'face.y': 0.48,
-                }}
-                expression={happy}
-                animate="always"
-                className="block size-10"
-              />
-            </div>
+            <img
+              src="/logo.png"
+              alt="Mac PO CRM Logo"
+              className="size-9 shrink-0 rounded-xl bg-white object-contain p-0.5 shadow-sm"
+            />
             <div className="leading-tight">
               <p className="text-sm font-bold text-sidebar-foreground">
                 Mac PO
