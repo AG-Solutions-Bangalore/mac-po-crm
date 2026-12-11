@@ -74,6 +74,24 @@ export function VendorsPage() {
     vendor_status: statusFilter,
   })
 
+  // Summary-card totals are fetched independently of the table filter/search
+  // so they always reflect the overall vendor counts.
+  const allVendorsQuery = useVendorsQuery({
+    page: 1,
+    per_page: 1,
+    vendor_status: 'all',
+  })
+  const activeVendorsQuery = useVendorsQuery({
+    page: 1,
+    per_page: 1,
+    vendor_status: 'Active',
+  })
+  const inactiveVendorsQuery = useVendorsQuery({
+    page: 1,
+    per_page: 1,
+    vendor_status: 'Inactive',
+  })
+
   const statusMutation = useUpdateVendorStatusMutation()
 
   const filteredItems = useMemo(() => {
@@ -145,6 +163,16 @@ export function VendorsPage() {
   const currentPage = data?.currentPage ?? 1
   const lastPage = data?.lastPage ?? 1
 
+  const activeVendorCount = activeVendorsQuery.data?.total
+  const inactiveVendorCount = inactiveVendorsQuery.data?.total
+  const allVendorCount =
+    allVendorsQuery.data?.total ??
+    (activeVendorCount !== undefined && inactiveVendorCount !== undefined
+      ? activeVendorCount + inactiveVendorCount
+      : statusFilter === 'all' && !debouncedSearch
+        ? data?.total
+        : undefined)
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -184,23 +212,19 @@ export function VendorsPage() {
           {
             key: 'all' as const,
             label: 'All Vendors',
-            count: totalCount,
+            count: allVendorCount ?? '—',
             tint: 'bg-brand-soft text-primary',
           },
           {
             key: 'Active' as const,
             label: 'Active Suppliers',
-            count: (data?.items ?? []).filter(
-              (v) => normalizeVendorStatus(v.vendor_status) === 'Active',
-            ).length,
+            count: activeVendorCount ?? '—',
             tint: 'bg-status-approved-bg text-status-approved',
           },
           {
             key: 'Inactive' as const,
             label: 'Inactive Suppliers',
-            count: (data?.items ?? []).filter(
-              (v) => normalizeVendorStatus(v.vendor_status) === 'Inactive',
-            ).length,
+            count: inactiveVendorCount ?? '—',
             tint: 'bg-status-canceled-bg text-status-canceled',
           },
         ].map((item) => {
