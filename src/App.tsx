@@ -13,6 +13,7 @@ import {
 import { VendorsPage } from '@/modules/vendors'
 import { ProjectsPage, ProjectSummaryPage } from '@/modules/projects'
 import { PoDetailPage, PoFormPage, PoListPage } from '@/modules/po'
+import { DashboardPage } from '@/modules/dashboard/DashboardPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -61,7 +62,8 @@ export function App() {
                 {/* Protected CRM Routes */}
                 <Route element={<ProtectedRoute />}>
                   <Route element={<AppLayout />}>
-                    <Route index element={<Navigate to="/vendors" replace />} />
+                    <Route index element={<Navigate to="/dashboard" replace />} />
+                    <Route path="dashboard" element={<DashboardPage />} />
                     <Route path="vendors" element={<VendorsPage />} />
                     <Route path="projects" element={<ProjectsPage />} />
                     <Route path="projects/:id" element={<ProjectSummaryPage />} />
@@ -72,7 +74,7 @@ export function App() {
                   </Route>
                 </Route>
 
-                <Route path="*" element={<Navigate to="/vendors" replace />} />
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </Routes>
             </BrowserRouter>
             <ThemedToaster />

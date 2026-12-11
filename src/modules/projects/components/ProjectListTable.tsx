@@ -101,14 +101,14 @@ export function ProjectListTable({
 
   return (
     <div className="space-y-4">
-      <div className="relative max-w-sm">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="relative max-w-md">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="Search ref, buyer, property, sales or service..."
-          className="pl-9"
+          className="rounded-full pl-9"
         />
       </div>
 
@@ -142,10 +142,10 @@ export function ProjectListTable({
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-border">
+          <div className="overflow-x-auto rounded-2xl border border-border/50">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableRow className="hover:bg-transparent">
                   <TableHead>Project Ref</TableHead>
                   <TableHead>Buyer &amp; Property</TableHead>
                   <TableHead>Sales / Prepared</TableHead>
@@ -155,7 +155,7 @@ export function ProjectListTable({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredItems.map((project) => (
+                {filteredItems.map((project, idx) => (
                   <TableRow
                     key={project.id}
                     onClick={() =>
@@ -163,13 +163,14 @@ export function ProjectListTable({
                         state: { project },
                       })
                     }
-                    className="cursor-pointer"
+                    style={{ animationDelay: `${Math.min(idx * 28, 320)}ms` }}
+                    className="row-enter cursor-pointer"
                   >
                     <TableCell>
-                      <div className="font-medium text-foreground">
+                      <span className="inline-flex items-center rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-primary">
                         {project.quotation_ref || project.quotation_no || `#${project.id}`}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
+                      </span>
+                      <div className="mt-1 text-xs text-muted-foreground">
                         {formatDateDDMMYYYY(project.quotation_date)}
                         {project.quotation_ref_rev
                           ? ` · ${project.quotation_ref_rev}`

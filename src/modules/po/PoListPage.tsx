@@ -1,16 +1,20 @@
 import { useMemo, useState } from 'react'
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Clock,
   Eye,
   History,
   Loader2,
   PackageCheck,
   Pencil,
+  Plus,
   Printer,
   RefreshCw,
   Search,
+  XCircle,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -33,7 +37,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   getApiErrorMessage,
   getApiMessage,
@@ -55,13 +58,6 @@ import {
   usePoListQuery,
   useUpdatePoStatusMutation,
 } from './hooks/usePo'
-
-const PO_TABS = [
-  { value: 'all', label: 'All' },
-  { value: 'Pending', label: 'Pending' },
-  { value: 'Received', label: 'Received' },
-  { value: 'Cancel', label: 'Cancel' },
-] as const
 
 function getStatusSelectClass(status: PoStatus): string {
   if (status === 'Received') {
@@ -162,58 +158,134 @@ export function PoListPage() {
   const currentPage = data?.currentPage ?? 1
   const lastPage = data?.lastPage ?? 1
 
+  const statusCounts = useMemo(() => {
+    const items = data?.items ?? []
+    let pending = 0
+    let received = 0
+    let cancel = 0
+    for (const item of items) {
+      const s = normalizePoStatus(item.po_status ?? item.status)
+      if (s === 'Received') received += 1
+      else if (s === 'Cancel') cancel += 1
+      else pending += 1
+    }
+    return {
+      all: data?.total ?? items.length,
+      Pending: pending,
+      Received: received,
+      Cancel: cancel,
+    }
+  }, [data?.items, data?.total])
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title="PO"
+        title="Purchase Orders"
         subtitle="View and track purchase orders across vendors and projects."
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            aria-label="Refresh purchase orders"
-            title="Refresh purchase orders"
-          >
-            <RefreshCw
-              className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
-            />
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              aria-label="Refresh purchase orders"
+              title="Refresh purchase orders"
+              className="size-10 rounded-full bg-card"
+            >
+              <RefreshCw
+                className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
+              />
+            </Button>
+            <Button
+              type="button"
+              onClick={() => navigate('/po/create')}
+              className="bg-brand-gradient h-10 gap-2 rounded-full px-5 text-white shadow-md shadow-primary/20 hover:opacity-95"
+            >
+              <Plus className="size-4" />
+              New PO
+            </Button>
+          </>
         }
       />
 
+      {/* 4-Card Status Summary Strip (Reference: Gestion des commandes) */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            key: 'all',
+            label: 'All Orders',
+            count: statusCounts.all,
+            icon: ClipboardList,
+            tint: 'bg-brand-soft text-primary',
+          },
+          {
+            key: 'Pending',
+            label: 'Pending',
+            count: statusCounts.Pending,
+            icon: Clock,
+            tint: 'bg-status-pending-bg text-status-pending',
+          },
+          {
+            key: 'Received',
+            label: 'Received',
+            count: statusCounts.Received,
+            icon: CheckCircle2,
+            tint: 'bg-status-approved-bg text-status-approved',
+          },
+          {
+            key: 'Cancel',
+            label: 'Canceled',
+            count: statusCounts.Cancel,
+            icon: XCircle,
+            tint: 'bg-status-canceled-bg text-status-canceled',
+          },
+        ].map((card) => {
+          const Icon = card.icon
+          const active = statusTab === card.key
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => {
+                setStatusTab(card.key)
+                setPage(1)
+              }}
+              className={cn(
+                'bento-shadow flex items-center justify-between rounded-2xl border px-4 py-3.5 text-left transition-all hover:-translate-y-0.5',
+                active
+                  ? 'border-primary/40 bg-card ring-2 ring-primary/15'
+                  : 'border-border/80 bg-card',
+              )}
+            >
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  {card.label}
+                </p>
+                <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+                  {card.count}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  'flex size-10 items-center justify-center rounded-2xl',
+                  card.tint,
+                )}
+              >
+                <Icon className="size-5" />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
       <Card>
         <CardContent className="space-y-4">
-          {/* Status Tabs */}
-          <Tabs
-            value={statusTab}
-            onValueChange={(val) => {
-              setStatusTab(val ?? 'all')
-              setPage(1)
-            }}
-          >
-            <TabsList
-              variant="line"
-              className="h-auto w-full justify-start gap-6 rounded-none border-b border-border bg-transparent p-0"
-            >
-              {PO_TABS.map((tab) => (
-                <TabsTrigger
-                  key={tab.value}
-                  value={tab.value}
-                  className="flex-none rounded-none px-0.5 pt-1 pb-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-active:font-semibold data-active:text-foreground after:bottom-[-1px] after:h-[2px] after:bg-foreground"
-                >
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-
-          {/* Search & Year Filter */}
+          {/* Search & Year Toolbar */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative max-w-sm flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <div className="relative max-w-md flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
                 value={search}
@@ -221,8 +293,8 @@ export function PoListPage() {
                   setSearch(e.target.value)
                   setPage(1)
                 }}
-                placeholder="Search PO ref, vendor, project or status..."
-                className="pl-9"
+                placeholder="Search PO ref, vendor, project..."
+                className="rounded-full pl-9"
               />
             </div>
 
@@ -233,7 +305,7 @@ export function PoListPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="w-full sm:w-[140px]">
+              <SelectTrigger className="w-full rounded-full sm:w-[140px]">
                 <SelectValue placeholder="All Years" />
               </SelectTrigger>
               <SelectContent>
@@ -279,10 +351,10 @@ export function PoListPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableRow className="hover:bg-transparent">
                       <TableHead>PO Ref</TableHead>
                       <TableHead>Date</TableHead>
                       <TableHead>Vendor</TableHead>
@@ -292,24 +364,38 @@ export function PoListPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredItems.map((po) => {
+                    {filteredItems.map((po, idx) => {
                       const status = normalizePoStatus(
                         po.po_status ?? po.status,
                       )
+                      const vendorName = po.vendor_name || '—'
+                      const initials = (po.vendor_name || 'V')
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((w) => w[0]?.toUpperCase() ?? '')
+                        .join('')
                       return (
                         <TableRow
                           key={po.id}
                           onClick={() => navigate(`/po/${po.id}`)}
-                          className="cursor-pointer"
+                          style={{ animationDelay: `${Math.min(idx * 28, 320)}ms` }}
+                          className="row-enter cursor-pointer"
                         >
                           <TableCell className="font-medium text-foreground">
-                            {po.po_ref || po.po_no || `#${po.id}`}
+                            <span className="inline-flex items-center rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-primary">
+                              {po.po_ref || po.po_no || `#${po.id}`}
+                            </span>
                           </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
+                          <TableCell className="text-sm text-muted-foreground tabular-nums">
                             {formatDateDDMMYYYY(po.po_date)}
                           </TableCell>
-                          <TableCell className="text-sm text-foreground">
-                            {po.vendor_name || '—'}
+                          <TableCell className="text-sm font-medium text-foreground">
+                            <div className="flex items-center gap-2.5">
+                              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-bold text-foreground">
+                                {initials || 'V'}
+                              </span>
+                              <span>{vendorName}</span>
+                            </div>
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
                             {po.project_ref ||

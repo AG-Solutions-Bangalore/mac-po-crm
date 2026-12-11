@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { CheckCircle2, FolderKanban, RefreshCw } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ProjectListTable } from './components/ProjectListTable'
 import {
   useCompleteProjectsQuery,
@@ -56,6 +55,7 @@ export function ProjectsPage() {
             disabled={isRefreshing}
             aria-label="Refresh projects"
             title="Refresh projects"
+            className="size-10 rounded-full bg-card"
           >
             <RefreshCw
               className={`size-4 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -64,77 +64,90 @@ export function ProjectsPage() {
         }
       />
 
+      {/* Project Summary Bento Cards */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('ongoing')}
+          className={`bento-shadow flex items-center justify-between rounded-2xl border px-5 py-4 text-left transition-all hover:-translate-y-0.5 ${
+            activeTab === 'ongoing'
+              ? 'border-primary/40 bg-card ring-2 ring-primary/15'
+              : 'border-border/80 bg-card'
+          }`}
+        >
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">
+              Ongoing Projects
+            </p>
+            <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+              {ongoingQuery.data?.total ?? 0}
+            </p>
+          </div>
+          <span className="flex size-10 items-center justify-center rounded-2xl bg-status-ongoing-bg text-status-ongoing">
+            <FolderKanban className="size-5" />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('complete')}
+          className={`bento-shadow flex items-center justify-between rounded-2xl border px-5 py-4 text-left transition-all hover:-translate-y-0.5 ${
+            activeTab === 'complete'
+              ? 'border-primary/40 bg-card ring-2 ring-primary/15'
+              : 'border-border/80 bg-card'
+          }`}
+        >
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">
+              Completed Projects
+            </p>
+            <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+              {completeQuery.data?.total ?? 0}
+            </p>
+          </div>
+          <span className="flex size-10 items-center justify-center rounded-2xl bg-status-approved-bg text-status-approved">
+            <CheckCircle2 className="size-5" />
+          </span>
+        </button>
+      </div>
+
       <Card>
         <CardContent className="p-4 sm:p-5">
-          <Tabs
-            value={activeTab}
-            onValueChange={(val) =>
-              setActiveTab(val === 'complete' ? 'complete' : 'ongoing')
-            }
-            className="space-y-4"
-          >
-            <TabsList
-              variant="line"
-              className="h-auto w-full justify-start gap-6 rounded-none border-b border-border bg-transparent p-0"
-            >
-              <TabsTrigger
-                value="ongoing"
-                className="group/tab flex-none gap-2 rounded-none px-0.5 pt-1 pb-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-active:font-semibold data-active:text-foreground after:bottom-[-1px] after:h-[2px] after:bg-foreground"
-              >
-                <span>Ongoing Projects</span>
-                <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground transition-colors group-data-active/tab:bg-foreground/10 group-data-active/tab:text-foreground">
-                  {ongoingQuery.data?.total ?? 0}
-                </span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="complete"
-                className="group/tab flex-none gap-2 rounded-none px-0.5 pt-1 pb-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-active:font-semibold data-active:text-foreground after:bottom-[-1px] after:h-[2px] after:bg-foreground"
-              >
-                <span>Completed Projects</span>
-                <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium tabular-nums text-muted-foreground transition-colors group-data-active/tab:bg-foreground/10 group-data-active/tab:text-foreground">
-                  {completeQuery.data?.total ?? 0}
-                </span>
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="ongoing">
-              <ProjectListTable
-                data={ongoingQuery.data}
-                isLoading={ongoingQuery.isLoading}
-                isFetching={ongoingQuery.isFetching}
-                isError={ongoingQuery.isError}
-                onRetry={() => ongoingQuery.refetch()}
-                search={ongoingSearch}
-                onSearchChange={(val) => {
-                  setOngoingSearch(val)
-                  setOngoingPage(1)
-                }}
-                page={ongoingPage}
-                onPageChange={setOngoingPage}
-                emptyTitle="No ongoing projects"
-                emptyDescription="There are currently no ongoing projects."
-              />
-            </TabsContent>
-
-            <TabsContent value="complete">
-              <ProjectListTable
-                data={completeQuery.data}
-                isLoading={completeQuery.isLoading}
-                isFetching={completeQuery.isFetching}
-                isError={completeQuery.isError}
-                onRetry={() => completeQuery.refetch()}
-                search={completeSearch}
-                onSearchChange={(val) => {
-                  setCompleteSearch(val)
-                  setCompletePage(1)
-                }}
-                page={completePage}
-                onPageChange={setCompletePage}
-                emptyTitle="No completed projects"
-                emptyDescription="Completed projects will appear here."
-              />
-            </TabsContent>
-          </Tabs>
+          {activeTab === 'ongoing' ? (
+            <ProjectListTable
+              data={ongoingQuery.data}
+              isLoading={ongoingQuery.isLoading}
+              isFetching={ongoingQuery.isFetching}
+              isError={ongoingQuery.isError}
+              onRetry={() => ongoingQuery.refetch()}
+              search={ongoingSearch}
+              onSearchChange={(val) => {
+                setOngoingSearch(val)
+                setOngoingPage(1)
+              }}
+              page={ongoingPage}
+              onPageChange={setOngoingPage}
+              emptyTitle="No ongoing projects"
+              emptyDescription="There are currently no ongoing projects."
+            />
+          ) : (
+            <ProjectListTable
+              data={completeQuery.data}
+              isLoading={completeQuery.isLoading}
+              isFetching={completeQuery.isFetching}
+              isError={completeQuery.isError}
+              onRetry={() => completeQuery.refetch()}
+              search={completeSearch}
+              onSearchChange={(val) => {
+                setCompleteSearch(val)
+                setCompletePage(1)
+              }}
+              page={completePage}
+              onPageChange={setCompletePage}
+              emptyTitle="No completed projects"
+              emptyDescription="Completed projects will appear here."
+            />
+          )}
         </CardContent>
       </Card>
     </div>
