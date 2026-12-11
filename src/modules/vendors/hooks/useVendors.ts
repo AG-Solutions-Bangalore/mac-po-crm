@@ -23,6 +23,7 @@ export function useStatesQuery() {
     queryKey: VENDOR_QUERY_KEYS.states,
     queryFn: vendorApi.getStates,
     staleTime: 1000 * 60 * 30,
+    refetchOnMount: false,
   })
 }
 
@@ -38,7 +39,7 @@ export function useVendorsQuery(params: VendorsQueryParams = {}) {
   }
   return useQuery({
     queryKey: VENDOR_QUERY_KEYS.list(normalized),
-    queryFn: () => vendorApi.getVendors(normalized),
+    queryFn: ({ signal }) => vendorApi.getVendors(normalized, signal),
     placeholderData: keepPreviousData,
   })
 }
@@ -46,7 +47,7 @@ export function useVendorsQuery(params: VendorsQueryParams = {}) {
 export function useVendorDetailQuery(id: string | number | null) {
   return useQuery({
     queryKey: VENDOR_QUERY_KEYS.detail(id ?? ''),
-    queryFn: () => vendorApi.getVendorById(id!),
+    queryFn: ({ signal }) => vendorApi.getVendorById(id!, signal),
     enabled: Boolean(id),
   })
 }

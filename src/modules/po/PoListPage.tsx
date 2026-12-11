@@ -1,20 +1,27 @@
 import { useMemo, useState } from 'react'
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Clock,
   Eye,
+  History,
   Loader2,
   PackageCheck,
   Pencil,
+  Plus,
+  Printer,
   RefreshCw,
   Search,
+  XCircle,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -36,11 +43,22 @@ import {
   getApiMessage,
   isApiSuccess,
 } from '@/lib/api-response'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import type { PoStatus } from '@/types/po'
-import { normalizePoStatus } from './api/poApi'
+import {
+  areAllOrderQuantitiesReceived,
+  normalizePoStatus,
+  poApi,
+} from './api/poApi'
+import { PoHistoryDialog } from './components/PoHistoryDialog'
+import { PoPurchaseSlipDialog } from './components/PoPurchaseSlipDialog'
 import { PoReceiveDialog } from './components/PoReceiveDialog'
-import { usePoListQuery, useUpdatePoStatusMutation } from './hooks/usePo'
+import {
+  useCyearsQuery,
+  usePoListQuery,
+  useUpdatePoStatusMutation,
+} from './hooks/usePo'
 
 function getStatusSelectClass(status: PoStatus): string {
   if (status === 'Received') {
@@ -54,27 +72,44 @@ function getStatusSelectClass(status: PoStatus): string {
 
 export function PoListPage() {
   const navigate = useNavigate()
+  const [statusTab, setStatusTab] = useState<string>('all')
+  const [yearFilter, setYearFilter] = useState<string>('all')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [receivePoId, setReceivePoId] = useState<string | number | null>(null)
   const [receiveOpen, setReceiveOpen] = useState(false)
+  const [slipPoId, setSlipPoId] = useState<string | number | null>(null)
+  const [slipOpen, setSlipOpen] = useState(false)
+  const [historyPoRef, setHistoryPoRef] = useState<string | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [updatingStatusId, setUpdatingStatusId] = useState<
     string | number | null
   >(null)
 
+  const debouncedSearch = useDebouncedValue(search, 280)
+
+  const { data: cyearList = [] } = useCyearsQuery()
   const { data, isLoading, isFetching, isError, refetch } = usePoListQuery({
     page,
-    search,
+    search: debouncedSearch,
+    year: yearFilter,
+    status: statusTab,
   })
   const statusMutation = useUpdatePoStatusMutation()
 
   const filteredItems = useMemo(() => {
     const items = data?.items ?? []
     const q = search.trim().toLowerCase()
-    if (!q) return items
 
-    return items.filter((item) =>
-      [
+    return items.filter((item) => {
+      const normalizedStatus = normalizePoStatus(item.po_status ?? item.status)
+      if (statusTab !== 'all' && normalizedStatus !== statusTab) return false
+      if (yearFilter !== 'all' && item.year && item.year !== yearFilter) {
+        return false
+      }
+      if (!q) return true
+
+      return [
         item.po_ref,
         item.po_no,
         item.vendor_name,
@@ -86,9 +121,9 @@ export function PoListPage() {
         item.status,
       ]
         .filter(Boolean)
-        .some((field) => String(field).toLowerCase().includes(q)),
-    )
-  }, [data?.items, search])
+        .some((field) => String(field).toLowerCase().includes(q))
+    })
+  }, [data?.items, search, statusTab, yearFilter])
 
   const handleStatusChange = async (
     poId: string | number,
@@ -96,6 +131,16 @@ export function PoListPage() {
   ) => {
     setUpdatingStatusId(poId)
     try {
+      if (nextStatus === 'Received') {
+        const detail = await poApi.getPoById(poId)
+        if (!areAllOrderQuantitiesReceived(detail?.subs ?? [])) {
+          toast.error(
+            'All ordered quantities must be received before marking PO as Received.',
+          )
+          return
+        }
+      }
+
       const res = await statusMutation.mutateAsync({
         id: poId,
         payload: { po_status: nextStatus },
@@ -116,42 +161,165 @@ export function PoListPage() {
   const currentPage = data?.currentPage ?? 1
   const lastPage = data?.lastPage ?? 1
 
+  const statusCounts = useMemo(() => {
+    const items = data?.items ?? []
+    let pending = 0
+    let received = 0
+    let cancel = 0
+    for (const item of items) {
+      const s = normalizePoStatus(item.po_status ?? item.status)
+      if (s === 'Received') received += 1
+      else if (s === 'Cancel') cancel += 1
+      else pending += 1
+    }
+    return {
+      all: data?.total ?? items.length,
+      Pending: pending,
+      Received: received,
+      Cancel: cancel,
+    }
+  }, [data?.items, data?.total])
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title="PO"
+        title="Purchase Orders"
         subtitle="View and track purchase orders across vendors and projects."
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            aria-label="Refresh purchase orders"
-            title="Refresh purchase orders"
-          >
-            <RefreshCw
-              className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
-            />
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              aria-label="Refresh purchase orders"
+              title="Refresh purchase orders"
+              className="size-10 rounded-full bg-card"
+            >
+              <RefreshCw
+                className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
+              />
+            </Button>
+            <Button
+              type="button"
+              onClick={() => navigate('/po/create')}
+              className="bg-brand-gradient h-10 gap-2 rounded-full px-5 text-white shadow-md shadow-primary/20 hover:opacity-95"
+            >
+              <Plus className="size-4" />
+              New PO
+            </Button>
+          </>
         }
       />
 
-      <Card>
-        <CardContent className="space-y-4">
-          <div className="relative max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
+      {/* 4-Card Status Summary Strip (Reference: Gestion des commandes) */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            key: 'all',
+            label: 'All Orders',
+            count: statusCounts.all,
+            icon: ClipboardList,
+            tint: 'bg-brand-soft text-primary',
+          },
+          {
+            key: 'Pending',
+            label: 'Pending',
+            count: statusCounts.Pending,
+            icon: Clock,
+            tint: 'bg-status-pending-bg text-status-pending',
+          },
+          {
+            key: 'Received',
+            label: 'Received',
+            count: statusCounts.Received,
+            icon: CheckCircle2,
+            tint: 'bg-status-approved-bg text-status-approved',
+          },
+          {
+            key: 'Cancel',
+            label: 'Canceled',
+            count: statusCounts.Cancel,
+            icon: XCircle,
+            tint: 'bg-status-canceled-bg text-status-canceled',
+          },
+        ].map((card) => {
+          const Icon = card.icon
+          const active = statusTab === card.key
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => {
+                setStatusTab(card.key)
                 setPage(1)
               }}
-              placeholder="Search PO ref, vendor, project or status..."
-              className="pl-9"
-            />
+              className={cn(
+                'bento-shadow flex items-center justify-between rounded-2xl border px-4 py-3.5 text-left transition-all hover:-translate-y-0.5',
+                active
+                  ? 'border-primary/40 bg-card ring-2 ring-primary/15'
+                  : 'border-border/80 bg-card',
+              )}
+            >
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  {card.label}
+                </p>
+                <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+                  {card.count}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  'flex size-10 items-center justify-center rounded-2xl',
+                  card.tint,
+                )}
+              >
+                <Icon className="size-5" />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <Card>
+        <CardContent className="space-y-4">
+          {/* Search & Year Toolbar */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative max-w-md flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="Search PO ref, vendor, project..."
+                className="rounded-full pl-9"
+              />
+            </div>
+
+            <Select
+              value={yearFilter}
+              onValueChange={(val) => {
+                setYearFilter(val ?? 'all')
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="w-full rounded-full sm:w-[140px]">
+                <SelectValue placeholder="All Years" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Years</SelectItem>
+                {cyearList.map((c) => (
+                  <SelectItem key={c.cyear} value={c.cyear}>
+                    {c.cyear}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {isLoading ? (
@@ -178,18 +346,18 @@ export function PoListPage() {
                   No purchase orders found
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {search.trim()
-                    ? 'Try adjusting your search query.'
+                  {search.trim() || statusTab !== 'all' || yearFilter !== 'all'
+                    ? 'Try adjusting your filters or search query.'
                     : 'Create a purchase order from any project summary.'}
                 </p>
               </div>
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableRow className="hover:bg-transparent">
                       <TableHead>PO Ref</TableHead>
                       <TableHead>Date</TableHead>
                       <TableHead>Vendor</TableHead>
@@ -199,28 +367,41 @@ export function PoListPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredItems.map((po) => {
+                    {filteredItems.map((po, idx) => {
                       const status = normalizePoStatus(
                         po.po_status ?? po.status,
                       )
+                      const vendorName = po.vendor_name || '—'
+                      const initials = (po.vendor_name || 'V')
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((w) => w[0]?.toUpperCase() ?? '')
+                        .join('')
                       return (
                         <TableRow
                           key={po.id}
                           onClick={() => navigate(`/po/${po.id}`)}
-                          className="cursor-pointer"
+                          style={{ animationDelay: `${Math.min(idx * 28, 320)}ms` }}
+                          className="row-enter cursor-pointer"
                         >
                           <TableCell className="font-medium text-foreground">
-                            {po.po_ref || po.po_no || `#${po.id}`}
+                            <span className="inline-flex items-center rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-primary">
+                              {po.po_ref || po.po_no || `#${po.id}`}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground tabular-nums">
+                            {formatDateDDMMYYYY(po.po_date)}
+                          </TableCell>
+                          <TableCell className="text-sm font-medium text-foreground">
+                            <div className="flex items-center gap-2.5">
+                              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-bold text-foreground">
+                                {initials || 'V'}
+                              </span>
+                              <span>{vendorName}</span>
+                            </div>
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
-                            {po.po_date || '—'}
-                          </TableCell>
-                          <TableCell className="text-sm text-foreground">
-                            {po.vendor_name || '—'}
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
-                            {po.project_ref_rev ||
-                              po.project_ref ||
+                            {po.project_ref ||
                               po.quotation_ref ||
                               po.project_name ||
                               '—'}
@@ -291,6 +472,32 @@ export function PoListPage() {
                               >
                                 <PackageCheck className="size-4" />
                               </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setSlipPoId(po.id)
+                                  setSlipOpen(true)
+                                }}
+                                aria-label={`Purchase slip for PO ${po.po_ref || po.id}`}
+                                title="Purchase Slip"
+                              >
+                                <Printer className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setHistoryPoRef(po.po_ref || po.po_no || null)
+                                  setHistoryOpen(true)
+                                }}
+                                aria-label={`View history for PO ${po.po_ref || po.id}`}
+                                title="View History"
+                              >
+                                <History className="size-4" />
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -350,6 +557,18 @@ export function PoListPage() {
         poId={receivePoId}
         open={receiveOpen}
         onOpenChange={setReceiveOpen}
+      />
+
+      <PoPurchaseSlipDialog
+        poId={slipPoId}
+        open={slipOpen}
+        onOpenChange={setSlipOpen}
+      />
+
+      <PoHistoryDialog
+        poRef={historyPoRef}
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
       />
     </div>
   )

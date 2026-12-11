@@ -50,4 +50,20 @@ export const authApi = {
     )
     return response.data
   },
+
+  changePassword: async (
+    username: string,
+    oldPassword: string,
+    newPassword: string,
+  ): Promise<GenericApiResponse> => {
+    const response = await apiClient.post<GenericApiResponse>(
+      '/panel-change-password',
+      {
+        username,
+        old_password: oldPassword,
+        new_password: newPassword,
+      },
+    )
+    return response.data
+  },
 }

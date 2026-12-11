@@ -16,4 +16,23 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) {
+              return 'vendor-react'
+            }
+            if (id.includes('@tanstack/react-query') || id.includes('axios')) {
+              return 'vendor-data'
+            }
+            if (id.includes('lucide-react') || id.includes('@base-ui')) {
+              return 'vendor-ui'
+            }
+          }
+        },
+      },
+    },
+  },
 })

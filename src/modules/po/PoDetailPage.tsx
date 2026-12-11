@@ -8,6 +8,7 @@ import {
   Package,
   PackageCheck,
   Pencil,
+  Printer,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -41,8 +42,13 @@ import {
   getApiMessage,
   isApiSuccess,
 } from '@/lib/api-response'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import type { PoStatus } from '@/types/po'
-import { normalizePoStatus } from './api/poApi'
+import {
+  areAllOrderQuantitiesReceived,
+  normalizePoStatus,
+} from './api/poApi'
+import { PoPurchaseSlipDialog } from './components/PoPurchaseSlipDialog'
 import { PoReceiveDialog } from './components/PoReceiveDialog'
 import { usePoDetailQuery, useUpdatePoStatusMutation } from './hooks/usePo'
 
@@ -50,15 +56,23 @@ export function PoDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [receiveOpen, setReceiveOpen] = useState(false)
+  const [slipOpen, setSlipOpen] = useState(false)
 
   const poQuery = usePoDetailQuery(id)
   const statusMutation = useUpdatePoStatusMutation()
   const po = poQuery.data
 
   const currentStatus = normalizePoStatus(po?.po_status ?? po?.status)
+  const canMarkReceived = areAllOrderQuantitiesReceived(po?.subs ?? [])
 
   const handleStatusChange = async (nextStatus: PoStatus) => {
     if (!id) return
+    if (nextStatus === 'Received' && !canMarkReceived) {
+      toast.error(
+        'All ordered quantities must be received before marking PO as Received.',
+      )
+      return
+    }
     try {
       const res = await statusMutation.mutateAsync({
         id,
@@ -80,7 +94,7 @@ export function PoDetailPage() {
         title={po?.po_ref || po?.po_no || (id ? `PO #${id}` : 'PO Details')}
         subtitle={
           po
-            ? `${po.vendor_name || 'Vendor'} · ${po.project_ref_rev || po.project_ref || 'Project'}`
+            ? `${po.vendor_name || 'Vendor'} · ${po.project_ref || 'Project'}`
             : 'Purchase order details and received items'
         }
         actions={
@@ -96,6 +110,15 @@ export function PoDetailPage() {
             </Button>
             {po ? (
               <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSlipOpen(true)}
+                  className="gap-2"
+                >
+                  <Printer className="size-4" />
+                  Purchase Slip
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -162,7 +185,9 @@ export function PoDetailPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Pending">Pending</SelectItem>
-                    <SelectItem value="Received">Received</SelectItem>
+                    <SelectItem value="Received" disabled={!canMarkReceived}>
+                      Received
+                    </SelectItem>
                     <SelectItem value="Cancel">Cancel</SelectItem>
                   </SelectContent>
                 </Select>
@@ -179,7 +204,7 @@ export function PoDetailPage() {
                   {po.po_ref || po.po_no || `#${po.id}`}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Date: {po.po_date || '—'}
+                  Date: {formatDateDDMMYYYY(po.po_date)}
                 </p>
               </CardContent>
             </Card>
@@ -194,7 +219,7 @@ export function PoDetailPage() {
                   {po.vendor_name || `Vendor #${po.po_vendor_id ?? po.vendor_id ?? '—'}`}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Project: {po.project_ref_rev || po.project_ref || '—'}
+                  Project: {po.project_ref || '—'}
                 </p>
               </CardContent>
             </Card>
@@ -306,6 +331,12 @@ export function PoDetailPage() {
         poId={id ?? null}
         open={receiveOpen}
         onOpenChange={setReceiveOpen}
+      />
+
+      <PoPurchaseSlipDialog
+        poId={id ?? null}
+        open={slipOpen}
+        onOpenChange={setSlipOpen}
       />
     </div>
   )

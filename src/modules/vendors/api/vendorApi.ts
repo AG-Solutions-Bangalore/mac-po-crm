@@ -150,6 +150,7 @@ export const vendorApi = {
 
   getVendors: async (
     params: VendorsQueryParams = {},
+    signal?: AbortSignal,
   ): Promise<PaginatedVendorsResponse> => {
     const query: Record<string, string | number> = {}
     if (params.page) query.page = params.page
@@ -158,7 +159,7 @@ export const vendorApi = {
     if (params.vendor_status && params.vendor_status !== 'all') {
       query.vendor_status = params.vendor_status
     }
-    const res = await apiClient.get('/vendor', { params: query })
+    const res = await apiClient.get('/vendor', { params: query, signal })
     const result = extractPaginatedVendors(res.data)
     return {
       ...result,
@@ -166,8 +167,11 @@ export const vendorApi = {
     }
   },
 
-  getVendorById: async (id: string | number): Promise<VendorRecord | null> => {
-    const res = await apiClient.get(`/vendor/${id}`)
+  getVendorById: async (
+    id: string | number,
+    signal?: AbortSignal,
+  ): Promise<VendorRecord | null> => {
+    const res = await apiClient.get(`/vendor/${id}`, { signal })
     const vendor = extractItem<VendorRecord>(res.data)
     return vendor ? normalizeVendorRecord(vendor) : null
   },

@@ -14,3 +14,17 @@ export function useForgotPasswordMutation() {
       authApi.forgotPassword(username, email),
   })
 }
+
+export function useChangePasswordMutation() {
+  return useMutation({
+    mutationFn: ({
+      username,
+      oldPassword,
+      newPassword,
+    }: {
+      username: string
+      oldPassword: string
+      newPassword: string
+    }) => authApi.changePassword(username, oldPassword, newPassword),
+  })
+}

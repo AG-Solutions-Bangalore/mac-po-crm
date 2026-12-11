@@ -19,8 +19,13 @@ export interface PoSubRecord {
   [key: string]: unknown
 }
 
+export interface CyearOption {
+  cyear: string
+}
+
 export interface PoRecord {
   id: number | string
+  year?: string | null
   po_no?: string | null
   po_ref?: string | null
   po_date?: string | null
@@ -44,6 +49,8 @@ export interface PoQueryParams {
   page?: number
   per_page?: number
   search?: string
+  year?: string
+  status?: string
 }
 
 export interface PaginatedPoResponse {
@@ -93,6 +100,15 @@ export interface UpdatePoReceivedSubPayload {
   id: number | string
   po_sub_isReceived: 0 | 1
   po_sub_received_qnty: number
+}
+
+export interface PoHistoryRecord {
+  id?: number | string
+  history_date?: string | null
+  history_time?: string | null
+  history_of?: string | null
+  user_name?: string | null
+  [key: string]: unknown
 }
 
 export interface UpdatePoReceivedPayload {

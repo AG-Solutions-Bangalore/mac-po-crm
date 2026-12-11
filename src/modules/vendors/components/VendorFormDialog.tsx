@@ -63,6 +63,62 @@ const EMPTY_FORM: VendorFormState = {
   vendor_status: 'Active',
 }
 
+const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
+const MOBILE_REGEX = /^[6-9]\d{9}$/
+
+function normalizeMobile(value: string): string {
+  const digits = value.replace(/[\s()-]/g, '')
+  if (digits.startsWith('+91')) return digits.slice(3)
+  if (/^91\d{10}$/.test(digits)) return digits.slice(2)
+  if (/^0\d{10}$/.test(digits)) return digits.slice(1)
+  return digits
+}
+
+function sanitizeGstInput(value: string): string {
+  return value
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 15)
+}
+
+function sanitizeMobileInput(value: string): string {
+  const hasPlus = value.trim().startsWith('+')
+  const digits = value.replace(/\D/g, '').slice(0, 12)
+  return hasPlus ? `+${digits}` : digits
+}
+
+type ValidatedVendorField =
+  | 'vendor_gst'
+  | 'vendor_contact_mobile'
+  | 'vendor_contact_alternate_mobile'
+
+function validateVendorField(
+  field: ValidatedVendorField,
+  value: string,
+): string | undefined {
+  if (field === 'vendor_gst') {
+    const gst = value.trim().toUpperCase().replace(/\s+/g, '')
+    if (gst && !GST_REGEX.test(gst)) {
+      return 'Enter a valid GST number (15 characters, e.g. 27ABCDE1234F1Z5).'
+    }
+    return undefined
+  }
+
+  const mobile = normalizeMobile(value.trim())
+  if (field === 'vendor_contact_mobile') {
+    if (!mobile) return 'Contact mobile is required.'
+    if (!MOBILE_REGEX.test(mobile)) {
+      return 'Enter a valid 10-digit contact mobile number.'
+    }
+    return undefined
+  }
+
+  if (mobile && !MOBILE_REGEX.test(mobile)) {
+    return 'Enter a valid 10-digit alternate mobile number.'
+  }
+  return undefined
+}
+
 function toFormState(vendor?: VendorRecord | null): VendorFormState {
   if (!vendor) return EMPTY_FORM
   return {
@@ -85,6 +141,12 @@ export function VendorFormDialog({
 }: VendorFormDialogProps) {
   const isEdit = Boolean(vendor?.id)
   const [form, setForm] = useState<VendorFormState>(() => toFormState(vendor))
+  const [errors, setErrors] = useState<
+    Partial<Record<ValidatedVendorField, string>>
+  >({})
+  const [touched, setTouched] = useState<
+    Partial<Record<ValidatedVendorField, boolean>>
+  >({})
 
   const { data: states = [], isLoading: statesLoading } = useStatesQuery()
   const { data: detail, isFetching: detailFetching } = useVendorDetailQuery(
@@ -98,6 +160,8 @@ export function VendorFormDialog({
   useEffect(() => {
     if (!open) return
     setForm(toFormState(detail ?? vendor))
+    setErrors({})
+    setTouched({})
   }, [open, vendor, detail])
 
   const updateField = <K extends keyof VendorFormState>(
@@ -107,13 +171,40 @@ export function VendorFormDialog({
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
+  const handleValidatedFieldChange = (
+    field: ValidatedVendorField,
+    value: string,
+  ) => {
+    updateField(field, value)
+    if (touched[field] || errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: validateVendorField(field, value) }))
+    }
+  }
+
+  const handleValidatedFieldBlur = (field: ValidatedVendorField) => {
+    setTouched((prev) => ({ ...prev, [field]: true }))
+    setErrors((prev) => ({
+      ...prev,
+      [field]: validateVendorField(field, form[field]),
+    }))
+  }
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (isSubmitting) return
 
     const vendor_name = form.vendor_name.trim()
     const vendor_state = form.vendor_state.trim()
-    const vendor_contact_mobile = form.vendor_contact_mobile.trim()
+    const vendor_contact_mobile = normalizeMobile(
+      form.vendor_contact_mobile.trim(),
+    )
+    const vendor_contact_alternate_mobile = normalizeMobile(
+      form.vendor_contact_alternate_mobile.trim(),
+    )
+    const vendor_gst = form.vendor_gst
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, '')
 
     if (!vendor_name) {
       toast.error('Vendor name is required.')
@@ -123,20 +214,41 @@ export function VendorFormDialog({
       toast.error('Vendor state is required.')
       return
     }
-    if (!vendor_contact_mobile) {
-      toast.error('Contact mobile is required.')
+    const fieldErrors: Partial<Record<ValidatedVendorField, string>> = {
+      vendor_gst: validateVendorField('vendor_gst', form.vendor_gst),
+      vendor_contact_mobile: validateVendorField(
+        'vendor_contact_mobile',
+        form.vendor_contact_mobile,
+      ),
+      vendor_contact_alternate_mobile: validateVendorField(
+        'vendor_contact_alternate_mobile',
+        form.vendor_contact_alternate_mobile,
+      ),
+    }
+    setErrors(fieldErrors)
+    setTouched({
+      vendor_gst: true,
+      vendor_contact_mobile: true,
+      vendor_contact_alternate_mobile: true,
+    })
+
+    const firstInvalidField = (
+      Object.keys(fieldErrors) as ValidatedVendorField[]
+    ).find((field) => fieldErrors[field])
+    if (firstInvalidField) {
+      toast.error(fieldErrors[firstInvalidField])
+      document.getElementById(firstInvalidField)?.focus()
       return
     }
 
     const basePayload = {
       vendor_name,
-      vendor_gst: form.vendor_gst.trim(),
+      vendor_gst,
       vendor_address: form.vendor_address.trim(),
       vendor_state,
       vendor_contact_name: form.vendor_contact_name.trim(),
       vendor_contact_mobile,
-      vendor_contact_alternate_mobile:
-        form.vendor_contact_alternate_mobile.trim(),
+      vendor_contact_alternate_mobile,
     }
 
     try {
@@ -190,7 +302,7 @@ export function VendorFormDialog({
             Loading vendor details...
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="vendor_name">
@@ -211,10 +323,27 @@ export function VendorFormDialog({
                   id="vendor_gst"
                   value={form.vendor_gst}
                   onChange={(e) =>
-                    updateField('vendor_gst', e.target.value.toUpperCase())
+                    handleValidatedFieldChange(
+                      'vendor_gst',
+                      sanitizeGstInput(e.target.value),
+                    )
                   }
+                  onBlur={() => handleValidatedFieldBlur('vendor_gst')}
                   placeholder="e.g. 27ABCDE1234F1Z5"
+                  maxLength={15}
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-invalid={Boolean(errors.vendor_gst)}
+                  aria-describedby={
+                    errors.vendor_gst ? 'vendor_gst-error' : undefined
+                  }
+                  className={errors.vendor_gst ? 'border-destructive' : undefined}
                 />
+                {errors.vendor_gst ? (
+                  <p id="vendor_gst-error" className="text-xs text-destructive">
+                    {errors.vendor_gst}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">
@@ -251,13 +380,38 @@ export function VendorFormDialog({
                 <Input
                   id="vendor_contact_mobile"
                   type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
                   value={form.vendor_contact_mobile}
                   onChange={(e) =>
-                    updateField('vendor_contact_mobile', e.target.value)
+                    handleValidatedFieldChange(
+                      'vendor_contact_mobile',
+                      sanitizeMobileInput(e.target.value),
+                    )
                   }
-                  placeholder="Enter mobile number"
+                  onBlur={() =>
+                    handleValidatedFieldBlur('vendor_contact_mobile')
+                  }
+                  placeholder="Enter 10-digit mobile number"
                   required
+                  aria-invalid={Boolean(errors.vendor_contact_mobile)}
+                  aria-describedby={
+                    errors.vendor_contact_mobile
+                      ? 'vendor_contact_mobile-error'
+                      : undefined
+                  }
+                  className={
+                    errors.vendor_contact_mobile ? 'border-destructive' : undefined
+                  }
                 />
+                {errors.vendor_contact_mobile ? (
+                  <p
+                    id="vendor_contact_mobile-error"
+                    className="text-xs text-destructive"
+                  >
+                    {errors.vendor_contact_mobile}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">
@@ -267,15 +421,41 @@ export function VendorFormDialog({
                 <Input
                   id="vendor_contact_alternate_mobile"
                   type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
                   value={form.vendor_contact_alternate_mobile}
                   onChange={(e) =>
-                    updateField(
+                    handleValidatedFieldChange(
                       'vendor_contact_alternate_mobile',
-                      e.target.value,
+                      sanitizeMobileInput(e.target.value),
                     )
                   }
-                  placeholder="Enter alternate mobile"
+                  onBlur={() =>
+                    handleValidatedFieldBlur(
+                      'vendor_contact_alternate_mobile',
+                    )
+                  }
+                  placeholder="Enter 10-digit mobile number"
+                  aria-invalid={Boolean(errors.vendor_contact_alternate_mobile)}
+                  aria-describedby={
+                    errors.vendor_contact_alternate_mobile
+                      ? 'vendor_contact_alternate_mobile-error'
+                      : undefined
+                  }
+                  className={
+                    errors.vendor_contact_alternate_mobile
+                      ? 'border-destructive'
+                      : undefined
+                  }
                 />
+                {errors.vendor_contact_alternate_mobile ? (
+                  <p
+                    id="vendor_contact_alternate_mobile-error"
+                    className="text-xs text-destructive"
+                  >
+                    {errors.vendor_contact_alternate_mobile}
+                  </p>
+                ) : null}
               </div>
 
               {isEdit ? (

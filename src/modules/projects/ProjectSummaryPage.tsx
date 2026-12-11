@@ -8,6 +8,7 @@ import {
   Mail,
   Package,
   Phone,
+  Truck,
   UserRound,
 } from 'lucide-react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -30,6 +31,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import type { ProjectRecord, ProjectSubItem } from '@/types/project'
 import { useProjectSummaryQuery } from './hooks/useProjects'
 
@@ -131,23 +133,42 @@ export function ProjectSummaryPage() {
               Back to Projects
             </Button>
             {project ? (
-              <Button
-                type="button"
-                onClick={() =>
-                  navigate(id ? `/po/create?revId=${id}` : '/po/create', {
-                    state: {
-                      project_ref: project.quotation_ref ?? '',
-                      project_ref_rev: project.quotation_ref_rev ?? '',
-                      summaryProducts: productSummaryRows,
-                    },
-                  })
-                }
-                disabled={summaryQuery.isLoading}
-                className="bg-brand-gradient gap-2 text-white shadow-sm hover:opacity-95"
-              >
-                <ClipboardPlus className="size-4" />
-                Create PO
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    navigate(id ? `/dc/create?revId=${id}` : '/dc/create', {
+                      state: {
+                        project_ref: project.quotation_ref ?? '',
+                        project_ref_rev: project.quotation_ref_rev ?? '',
+                      },
+                    })
+                  }
+                  disabled={summaryQuery.isLoading}
+                  className="gap-2"
+                >
+                  <Truck className="size-4" />
+                  Create DC
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() =>
+                    navigate(id ? `/po/create?revId=${id}` : '/po/create', {
+                      state: {
+                        project_ref: project.quotation_ref ?? '',
+                        project_ref_rev: project.quotation_ref_rev ?? '',
+                        summaryProducts: productSummaryRows,
+                      },
+                    })
+                  }
+                  disabled={summaryQuery.isLoading}
+                  className="bg-brand-gradient gap-2 text-white shadow-sm hover:opacity-95"
+                >
+                  <ClipboardPlus className="size-4" />
+                  Create PO
+                </Button>
+              </>
             ) : null}
           </>
         }
@@ -264,11 +285,11 @@ export function ProjectSummaryPage() {
                   Timeline
                 </div>
                 <p className="font-semibold text-foreground">
-                  Quoted: {project.quotation_date || '—'}
+                  Quoted: {formatDateDDMMYYYY(project.quotation_date)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Start: {project.project_start_date || '—'} · Finish:{' '}
-                  {project.quotation_finish_work_date || '—'}
+                  Start: {formatDateDDMMYYYY(project.project_start_date)} · Finish:{' '}
+                  {formatDateDDMMYYYY(project.quotation_finish_work_date)}
                 </p>
               </CardContent>
             </Card>

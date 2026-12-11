@@ -23,7 +23,7 @@ export function useOngoingProjectsQuery(params: ProjectsQueryParams = {}) {
   const normalized = normalizeParams(params)
   return useQuery({
     queryKey: PROJECT_QUERY_KEYS.ongoing(normalized),
-    queryFn: () => projectApi.getOngoingProjects(normalized),
+    queryFn: ({ signal }) => projectApi.getOngoingProjects(normalized, signal),
     placeholderData: keepPreviousData,
   })
 }
@@ -32,7 +32,7 @@ export function useCompleteProjectsQuery(params: ProjectsQueryParams = {}) {
   const normalized = normalizeParams(params)
   return useQuery({
     queryKey: PROJECT_QUERY_KEYS.complete(normalized),
-    queryFn: () => projectApi.getCompleteProjects(normalized),
+    queryFn: ({ signal }) => projectApi.getCompleteProjects(normalized, signal),
     placeholderData: keepPreviousData,
   })
 }
@@ -40,7 +40,7 @@ export function useCompleteProjectsQuery(params: ProjectsQueryParams = {}) {
 export function useProjectSummaryQuery(id: string | number | undefined) {
   return useQuery({
     queryKey: PROJECT_QUERY_KEYS.summary(id ?? ''),
-    queryFn: () => projectApi.getProjectSummaryById(id!),
+    queryFn: ({ signal }) => projectApi.getProjectSummaryById(id!, signal),
     enabled: Boolean(id),
   })
 }
