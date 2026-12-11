@@ -113,6 +113,7 @@ export const poApi = {
 
   getPoList: async (
     params: PoQueryParams = {},
+    signal?: AbortSignal,
   ): Promise<PaginatedPoResponse> => {
     const query: Record<string, string | number> = {}
     if (params.page) query.page = params.page
@@ -121,12 +122,15 @@ export const poApi = {
     if (params.year && params.year !== 'all') query.year = params.year
     if (params.status && params.status !== 'all') query.status = params.status
 
-    const res = await apiClient.get('/po', { params: query })
+    const res = await apiClient.get('/po', { params: query, signal })
     return extractPaginatedPo(res.data)
   },
 
-  getPoById: async (id: string | number): Promise<PoRecord | null> => {
-    const res = await apiClient.get(`/po/${id}`)
+  getPoById: async (
+    id: string | number,
+    signal?: AbortSignal,
+  ): Promise<PoRecord | null> => {
+    const res = await apiClient.get(`/po/${id}`, { signal })
     return extractItem<PoRecord>(res.data)
   },
 

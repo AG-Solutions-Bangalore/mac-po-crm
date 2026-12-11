@@ -83,18 +83,21 @@ export function DashboardPage() {
   })
   const pendingPoQuery = usePoListQuery({
     page: 1,
+    per_page: 1,
     search: '',
     year: 'all',
     status: 'Pending',
   })
   const receivedPoQuery = usePoListQuery({
     page: 1,
+    per_page: 1,
     search: '',
     year: 'all',
     status: 'Received',
   })
   const canceledPoQuery = usePoListQuery({
     page: 1,
+    per_page: 1,
     search: '',
     year: 'all',
     status: 'Cancel',
@@ -113,8 +116,16 @@ export function DashboardPage() {
     vendor_status: 'Active',
   })
 
-  const ongoingProjectsQuery = useOngoingProjectsQuery({ page: 1, search: '' })
-  const completeProjectsQuery = useCompleteProjectsQuery({ page: 1, search: '' })
+  const ongoingProjectsQuery = useOngoingProjectsQuery({
+    page: 1,
+    per_page: 1,
+    search: '',
+  })
+  const completeProjectsQuery = useCompleteProjectsQuery({
+    page: 1,
+    per_page: 1,
+    search: '',
+  })
 
   const totalPos = allPoQuery.data?.total ?? 0
   const pendingPos = pendingPoQuery.data?.total ?? 0

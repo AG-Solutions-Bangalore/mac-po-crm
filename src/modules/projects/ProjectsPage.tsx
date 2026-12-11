@@ -24,11 +24,13 @@ export function ProjectsPage() {
 
   const ongoingQuery = useOngoingProjectsQuery({
     page: ongoingPage,
+    per_page: activeTab === 'ongoing' ? undefined : 1,
     search: debouncedOngoingSearch,
   })
 
   const completeQuery = useCompleteProjectsQuery({
     page: completePage,
+    per_page: activeTab === 'complete' ? undefined : 1,
     search: debouncedCompleteSearch,
   })
 

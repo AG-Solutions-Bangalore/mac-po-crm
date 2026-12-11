@@ -26,6 +26,7 @@ export function useCyearsQuery() {
     queryKey: PO_QUERY_KEYS.cyears,
     queryFn: poApi.getCyears,
     staleTime: 1000 * 60 * 30,
+    refetchOnMount: false,
   })
 }
 
@@ -34,6 +35,7 @@ export function useActiveVendorsQuery() {
     queryKey: PO_QUERY_KEYS.activeVendors,
     queryFn: poApi.getActiveVendors,
     staleTime: 1000 * 60 * 5,
+    refetchOnMount: false,
   })
 }
 
@@ -49,7 +51,7 @@ export function usePoListQuery(params: PoQueryParams = {}) {
 
   return useQuery({
     queryKey: PO_QUERY_KEYS.list(normalized),
-    queryFn: () => poApi.getPoList(normalized),
+    queryFn: ({ signal }) => poApi.getPoList(normalized, signal),
     placeholderData: keepPreviousData,
   })
 }
@@ -57,7 +59,7 @@ export function usePoListQuery(params: PoQueryParams = {}) {
 export function usePoDetailQuery(id: string | number | undefined | null) {
   return useQuery({
     queryKey: PO_QUERY_KEYS.detail(id ?? ''),
-    queryFn: () => poApi.getPoById(id!),
+    queryFn: ({ signal }) => poApi.getPoById(id!, signal),
     enabled: Boolean(id),
   })
 }
