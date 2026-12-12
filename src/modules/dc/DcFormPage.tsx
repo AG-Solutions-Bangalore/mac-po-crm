@@ -42,6 +42,7 @@ import {
   getApiMessage,
   isApiSuccess,
 } from '@/lib/api-response'
+import { getTodayISODate, isFutureDate, isValidISODate, isWholeNumberQty } from '@/lib/validation'
 import { useProjectSummaryQuery } from '@/modules/projects'
 import type { DcRecord, DcStatus } from '@/types/dc'
 import { normalizeDcStatus } from './api/dcApi'
@@ -205,6 +206,17 @@ function DcFormInner({
 
     if (!dcDate.trim()) {
       toast.error('DC date is required.')
+      document.getElementById('dc_date')?.focus()
+      return
+    }
+    if (!isValidISODate(dcDate)) {
+      toast.error('Enter a valid DC date.')
+      document.getElementById('dc_date')?.focus()
+      return
+    }
+    if (isFutureDate(dcDate)) {
+      toast.error('DC date cannot be in the future.')
+      document.getElementById('dc_date')?.focus()
       return
     }
     if (!salesId) {
@@ -232,9 +244,9 @@ function DcFormInner({
       seenProductIds.add(row.dc_sub_product_id)
 
       const qty = Number(row.dc_sub_qnty)
-      if (!Number.isFinite(qty) || qty <= 0) {
+      if (!Number.isFinite(qty) || qty <= 0 || !isWholeNumberQty(row.dc_sub_qnty)) {
         toast.error(
-          `Enter a valid quantity (> 0) for ${stock?.name ?? 'selected product'}.`,
+          `Enter a valid quantity (whole number > 0) for ${stock?.name ?? 'selected product'}.`,
         )
         return
       }
@@ -322,6 +334,7 @@ function DcFormInner({
                 id="dc_date"
                 type="date"
                 value={dcDate}
+                max={getTodayISODate()}
                 onChange={(e) => setDcDate(e.target.value)}
                 required
               />
@@ -373,6 +386,7 @@ function DcFormInner({
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="Enter delivery challan remarks or dispatch notes"
+                maxLength={500}
                 rows={2}
               />
             </div>
@@ -418,7 +432,7 @@ function DcFormInner({
                     <TableRow className="bg-muted/50 hover:bg-muted/50">
                       <TableHead>Product</TableHead>
                       <TableHead className="w-28 text-right">Balance</TableHead>
-                      <TableHead className="w-36">Quantity</TableHead>
+                      <TableHead className="w-28 sm:w-36">Quantity</TableHead>
                       {isEdit ? (
                         <TableHead className="w-28">Sub Status</TableHead>
                       ) : null}
@@ -451,7 +465,7 @@ function DcFormInner({
 
                       return (
                         <TableRow key={row.key}>
-                          <TableCell className="min-w-[240px]">
+                          <TableCell className="min-w-[170px] sm:min-w-[240px]">
                             <SearchableSelect
                               items={rowStockOptions}
                               value={row.dc_sub_product_id}
@@ -476,6 +490,8 @@ function DcFormInner({
                           <TableCell>
                             <Input
                               type="number"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
                               min={1}
                               max={balance}
                               step="1"
@@ -485,7 +501,7 @@ function DcFormInner({
                                   dc_sub_qnty: e.target.value,
                                 })
                               }
-                              className={`h-8 w-28 tabular-nums ${
+                              className={`h-9 w-24 tabular-nums sm:w-28 ${
                                 exceeds ? 'border-destructive' : ''
                               }`}
                             />
@@ -520,7 +536,7 @@ function DcFormInner({
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:items-center sm:justify-end [&_button]:w-full sm:[&_button]:w-auto">
               <Button
                 type="button"
                 variant="outline"

@@ -3,7 +3,10 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query'
+import { DASHBOARD_QUERY_KEYS } from '@/modules/dashboard/hooks/useDashboard'
+import { PROJECT_QUERY_KEYS } from '@/modules/projects/hooks/useProjects'
 import type {
   CreateDcPayload,
   DcQueryParams,
@@ -18,6 +21,22 @@ export const DC_QUERY_KEYS = {
   detail: (id: string | number) => ['dc', 'detail', String(id)] as const,
   fieldTeam: ['panel-fetch-field-team'] as const,
   stockItems: ['getPODCStockItem'] as const,
+}
+
+/**
+ * After any DC mutation, refresh everything that depends on DC data:
+ * DC lists/details/history, stock balances (DC quantities feed the
+ * stock — including on status change to Accept/Cancel), dashboard
+ * counts, and project summaries.
+ */
+function invalidateDcRelated(queryClient: QueryClient, id?: string | number) {
+  queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.all })
+  if (id !== undefined) {
+    queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.detail(id) })
+  }
+  queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.stockItems })
+  queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.poDashboard })
+  queryClient.invalidateQueries({ queryKey: PROJECT_QUERY_KEYS.all })
 }
 
 export function useFieldTeamQuery() {
@@ -66,8 +85,7 @@ export function useCreateDcMutation() {
   return useMutation({
     mutationFn: (payload: CreateDcPayload) => dcApi.createDc(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.stockItems })
+      invalidateDcRelated(queryClient)
     },
   })
 }
@@ -83,9 +101,7 @@ export function useUpdateDcMutation() {
       payload: UpdateDcPayload
     }) => dcApi.updateDc(id, payload),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.detail(id) })
-      queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.stockItems })
+      invalidateDcRelated(queryClient, id)
     },
   })
 }
@@ -101,8 +117,7 @@ export function useUpdateDcStatusMutation() {
       payload: UpdateDcStatusPayload
     }) => dcApi.updateDcStatus(id, payload),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.detail(id) })
+      invalidateDcRelated(queryClient, id)
     },
   })
 }
@@ -112,8 +127,7 @@ export function useDeleteDcSubMutation() {
   return useMutation({
     mutationFn: (subId: string | number) => dcApi.deleteDcSub(subId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.stockItems })
+      invalidateDcRelated(queryClient)
     },
   })
 }
