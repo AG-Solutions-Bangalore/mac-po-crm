@@ -122,6 +122,9 @@ function ReportCardShell({
   )
 }
 
+/** From/To date fields as grid children — pair with the optional
+ *  filter inside one `md:grid-cols-3` row so all inputs sit in a
+ *  single row on larger screens (stacked on mobile). */
 function DateFields({
   idPrefix,
   fromDate,
@@ -136,8 +139,8 @@ function DateFields({
   onToChange: (value: string) => void
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div className="space-y-1.5">
+    <>
+      <div className="min-w-0 space-y-1.5">
         <Label htmlFor={`${idPrefix}-from-date`}>
           From Date <span className="text-destructive">*</span>
         </Label>
@@ -149,7 +152,7 @@ function DateFields({
           required
         />
       </div>
-      <div className="space-y-1.5">
+      <div className="min-w-0 space-y-1.5">
         <Label htmlFor={`${idPrefix}-to-date`}>
           To Date <span className="text-destructive">*</span>
         </Label>
@@ -161,7 +164,7 @@ function DateFields({
           required
         />
       </div>
-    </div>
+    </>
   )
 }
 
@@ -237,7 +240,6 @@ function ReportActionButtons({
 export function ReportsPage() {
   const { pathname } = useLocation()
   const kind = kindFromPath(pathname)
-  const meta = REPORT_META[kind]
 
   // PO filters
   const [poFromDate, setPoFromDate] = useState('')
@@ -252,7 +254,12 @@ export function ReportsPage() {
   const [sdToDate, setSdToDate] = useState('')
   const [sdProductId, setSdProductId] = useState('all')
 
-  const [pendingAction, setPendingAction] = useState<ReportAction | null>(null)
+  const [pendingAction, setPendingAction] = useState<{
+    kind: ReportKind
+    action: ReportAction
+  } | null>(null)
+  const pendingFor = (reportKind: ReportKind) =>
+    pendingAction?.kind === reportKind ? pendingAction.action : null
   const [previewData, setPreviewData] = useState<ReportPreviewData | null>(null)
   const [previewCacheKey, setPreviewCacheKey] = useState('')
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -444,13 +451,14 @@ export function ReportsPage() {
     (c) => stockTotals[c.key] !== undefined,
   )
 
-  const handleAction = async (action: ReportAction) => {
+  const handleAction = async (reportKind: ReportKind, action: ReportAction) => {
     if (pendingAction) return
-    if (!validateFor(kind)) return
+    if (!validateFor(reportKind)) return
 
-    setPendingAction(action)
+    const meta = REPORT_META[reportKind]
+    setPendingAction({ kind: reportKind, action })
     try {
-      const data = await ensureData(kind)
+      const data = await ensureData(reportKind)
 
       if (action === 'view') {
         setPreviewOpen(true)
@@ -464,7 +472,7 @@ export function ReportsPage() {
       } else if (action === 'excel') {
         if (data.rows.length === 0) {
           toast.error(
-            kind === 'stock'
+            reportKind === 'stock'
               ? 'No stock records found.'
               : 'No records found for the selected dates.',
           )
@@ -484,7 +492,7 @@ export function ReportsPage() {
       } else if (action === 'pdf') {
         if (data.rows.length === 0) {
           toast.error(
-            kind === 'stock'
+            reportKind === 'stock'
               ? 'No stock records found.'
               : 'No records found for the selected dates.',
           )
@@ -517,28 +525,30 @@ export function ReportsPage() {
             title="PO Report"
             description="Purchase orders between the selected dates. Vendor is optional."
           >
-            <DateFields
-              idPrefix="po-report"
-              fromDate={poFromDate}
-              toDate={poToDate}
-              onFromChange={setPoFromDate}
-              onToChange={setPoToDate}
-            />
-            <div className="space-y-1.5">
-              <Label>Vendor</Label>
-              <SearchableSelect
-                items={vendorOptions}
-                value={poVendorId}
-                onValueChange={(val) => setPoVendorId(val ?? 'all')}
-                placeholder={vendorsLoading ? 'Loading vendors...' : 'All Vendors'}
-                searchPlaceholder="Search vendors..."
-                emptyText="No vendors found"
-                disabled={vendorsLoading}
+            <div className="grid grid-cols-3 items-start gap-2.5 sm:gap-4">
+              <DateFields
+                idPrefix="po-report"
+                fromDate={poFromDate}
+                toDate={poToDate}
+                onFromChange={setPoFromDate}
+                onToChange={setPoToDate}
               />
+              <div className="min-w-0 space-y-1.5">
+                <Label>Vendor</Label>
+                <SearchableSelect
+                  items={vendorOptions}
+                  value={poVendorId}
+                  onValueChange={(val) => setPoVendorId(val ?? 'all')}
+                  placeholder={vendorsLoading ? 'Loading vendors...' : 'All Vendors'}
+                  searchPlaceholder="Search vendors..."
+                  emptyText="No vendors found"
+                  disabled={vendorsLoading}
+                />
+              </div>
             </div>
             <ReportActionButtons
-              pending={pendingAction}
-              onAction={(a) => void handleAction(a)}
+              pending={pendingFor('po')}
+              onAction={(a) => void handleAction('po', a)}
             />
           </ReportCardShell>
         )}
@@ -550,27 +560,29 @@ export function ReportsPage() {
             title="DC Report"
             description="Delivery challans between the selected dates. Field Team is optional."
           >
-            <DateFields
-              idPrefix="dc-report"
-              fromDate={dcFromDate}
-              toDate={dcToDate}
-              onFromChange={setDcFromDate}
-              onToChange={setDcToDate}
-            />
-            <div className="space-y-1.5">
-              <Label>Field Team</Label>
-              <SearchableSelect
-                items={fieldTeamOptions}
-                value={dcSaleId}
-                onValueChange={(val) => setDcSaleId(val ?? 'all')}
-                placeholder="All Field Team"
-                searchPlaceholder="Search field team..."
-                emptyText="No field team members found"
+            <div className="grid grid-cols-3 items-start gap-2.5 sm:gap-4">
+              <DateFields
+                idPrefix="dc-report"
+                fromDate={dcFromDate}
+                toDate={dcToDate}
+                onFromChange={setDcFromDate}
+                onToChange={setDcToDate}
               />
+              <div className="min-w-0 space-y-1.5">
+                <Label>Field Team</Label>
+                <SearchableSelect
+                  items={fieldTeamOptions}
+                  value={dcSaleId}
+                  onValueChange={(val) => setDcSaleId(val ?? 'all')}
+                  placeholder="All Field Team"
+                  searchPlaceholder="Search field team..."
+                  emptyText="No field team members found"
+                />
+              </div>
             </div>
             <ReportActionButtons
-              pending={pendingAction}
-              onAction={(a) => void handleAction(a)}
+              pending={pendingFor('dc')}
+              onAction={(a) => void handleAction('dc', a)}
             />
           </ReportCardShell>
         )}
@@ -681,10 +693,8 @@ export function ReportsPage() {
             )}
 
             <ReportActionButtons
-              pending={
-                pendingAction ?? (stockLoading ? 'view' : null)
-              }
-              onAction={(a) => void handleAction(a)}
+              pending={pendingFor('stock') ?? (stockLoading ? 'view' : null)}
+              onAction={(a) => void handleAction('stock', a)}
             />
           </ReportCardShell>
         )}
@@ -696,28 +706,30 @@ export function ReportsPage() {
             title="Stock Details"
             description="Monthwise stock movement between the selected dates — opening balance, purchases, sales and closing balance. Product is optional."
           >
-            <DateFields
-              idPrefix="stock-details-report"
-              fromDate={sdFromDate}
-              toDate={sdToDate}
-              onFromChange={setSdFromDate}
-              onToChange={setSdToDate}
-            />
-            <div className="space-y-1.5">
-              <Label>Product</Label>
-              <SearchableSelect
-                items={productOptions}
-                value={sdProductId}
-                onValueChange={(val) => setSdProductId(val ?? 'all')}
-                placeholder={productsLoading ? 'Loading products...' : 'All Products'}
-                searchPlaceholder="Search products..."
-                emptyText="No products found"
-                disabled={productsLoading}
+            <div className="grid grid-cols-3 items-start gap-2.5 sm:gap-4">
+              <DateFields
+                idPrefix="stock-details-report"
+                fromDate={sdFromDate}
+                toDate={sdToDate}
+                onFromChange={setSdFromDate}
+                onToChange={setSdToDate}
               />
+              <div className="min-w-0 space-y-1.5">
+                <Label>Product</Label>
+                <SearchableSelect
+                  items={productOptions}
+                  value={sdProductId}
+                  onValueChange={(val) => setSdProductId(val ?? 'all')}
+                  placeholder={productsLoading ? 'Loading products...' : 'All Products'}
+                  searchPlaceholder="Search products..."
+                  emptyText="No products found"
+                  disabled={productsLoading}
+                />
+              </div>
             </div>
             <ReportActionButtons
-              pending={pendingAction}
-              onAction={(a) => void handleAction(a)}
+              pending={pendingFor('stock-details')}
+              onAction={(a) => void handleAction('stock-details', a)}
             />
           </ReportCardShell>
         )}

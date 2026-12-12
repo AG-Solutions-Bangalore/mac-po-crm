@@ -945,7 +945,7 @@ export function DashboardPage() {
       </div>
 
       {/* Secondary Row: Vendors & Projects */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-4">
         <Card
           onClick={() => navigate('/vendors')}
           className="cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
