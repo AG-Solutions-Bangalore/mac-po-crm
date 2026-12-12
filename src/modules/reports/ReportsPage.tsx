@@ -583,21 +583,10 @@ export function ReportsPage() {
   const stockColumns = (
     previewData?.kind === 'stock' ? previewData.columns : []
   ).filter((c) => c.key !== 'product_id')
-  const stockTotals: Record<string, number> = {
-    ...computeReportTotals(
-      stockRows,
-      stockColumns.map((c) => c.key),
-    ),
-    // Balance total is meaningful for stock (total units in hand).
-    ...(stockColumns.some((c) => c.key === 'balance')
-      ? {
-          balance: stockRows.reduce(
-            (acc, row) => acc + (Number(row.balance) || 0),
-            0,
-          ),
-        }
-      : {}),
-  }
+  const stockTotals: Record<string, number> = computeReportTotals(
+    stockRows,
+    stockColumns.map((c) => c.key),
+  )
   const stockFirstTotalIdx = stockColumns.findIndex(
     (c) => stockTotals[c.key] !== undefined,
   )
@@ -608,25 +597,15 @@ export function ReportsPage() {
       previewData.kind === kind &&
       previewCacheKey === cacheKeyFor(kind),
   )
-  const previewColumns =
-    previewData?.kind === 'stock'
-      ? previewData.columns.filter((c) => c.key !== 'product_id')
-      : (previewData?.columns ?? [])
+  // Product ID is never shown in on-page lists (exports keep all columns).
+  const previewColumns = (previewData?.columns ?? []).filter(
+    (c) => c.key !== 'product_id',
+  )
   const previewTotals: Record<string, number> = previewData
-    ? {
-        ...computeReportTotals(
-          previewData.rows,
-          previewColumns.map((c) => c.key),
-        ),
-        ...(previewColumns.some((c) => c.key === 'balance')
-          ? {
-              balance: previewData.rows.reduce(
-                (acc, row) => acc + (Number(row.balance) || 0),
-                0,
-              ),
-            }
-          : {}),
-      }
+    ? computeReportTotals(
+        previewData.rows,
+        previewColumns.map((c) => c.key),
+      )
     : {}
   const previewFirstTotalIdx = previewColumns.findIndex(
     (c) => previewTotals[c.key] !== undefined,
@@ -987,12 +966,15 @@ export function ReportsPage() {
       ) : showPreview && previewData && kind !== 'stock' ? (
         <section ref={previewSectionRef} className="scroll-mt-2 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground">
-                {previewData.title} — Preview
-              </span>{' '}
-              · {previewData.subtitle} · {previewData.rows.length} record
-              {previewData.rows.length === 1 ? '' : 's'}
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Eye className="size-4 shrink-0 text-primary" />
+              <span>
+                <span className="font-semibold text-foreground">
+                  {previewData.title} — Preview
+                </span>{' '}
+                · {previewData.subtitle} · {previewData.rows.length} record
+                {previewData.rows.length === 1 ? '' : 's'}
+              </span>
             </p>
             <Button
               type="button"

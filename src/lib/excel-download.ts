@@ -237,7 +237,7 @@ export function computeReportTotals(
 ): Record<string, number> {
   const totals: Record<string, number> = {}
   for (const key of keys) {
-    if (!/qnty|qty|amount/i.test(key)) continue
+    if (!/qnty|qty|amount|balance/i.test(key)) continue
     let sum = 0
     let hasNumeric = false
     for (const row of rows) {
@@ -318,7 +318,7 @@ export async function downloadRowsAsExcel(options: {
 
   const sumIndexes = columns
     .map((col, i) => ({ col, i }))
-    .filter(({ col }) => /qnty|qty|amount/i.test(col.key))
+    .filter(({ col }) => /qnty|qty|amount|balance/i.test(col.key))
     .filter(({ i }) =>
       convertedRows.some((r) => typeof r[columns[i].key] === 'number'),
     )
