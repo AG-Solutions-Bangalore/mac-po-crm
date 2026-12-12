@@ -11,8 +11,10 @@ import {
   Printer,
   Truck,
   Warehouse,
+  X,
 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import { useReactToPrint } from 'react-to-print'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -40,7 +42,6 @@ import { useFieldTeamQuery } from '@/modules/dc'
 import { useActiveVendorsQuery } from '@/modules/po'
 import { reportApi } from './api/reportApi'
 import { useActiveProductsQuery } from './hooks/useReports'
-import { ReportPreviewDialog } from './components/ReportPreviewDialog'
 import { generateReportPdf } from './lib/report-pdf'
 import type { ReportKind, ReportPreviewData } from '@/types/report'
 
@@ -130,7 +131,7 @@ function ReportCardShell({
   children: ReactNode
 }) {
   return (
-    <Card className="bento-shadow flex h-full flex-col">
+    <Card className="bento-shadow flex flex-col">
       <CardHeader className="shrink-0 border-b">
         <div className="flex items-start gap-3">
           <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-2xl', tint)}>
@@ -197,6 +198,46 @@ function DateFields({
   )
 }
 
+/** Skeleton placeholder shown while a report list is loading. */
+function ReportListSkeleton({ rows = 5 }: { rows?: number }) {
+  const headerWidths = ['22%', '16%', '26%', '18%']
+  const rowWidths = ['14%', '30%', '18%', '12%', '16%']
+  return (
+    <div
+      role="status"
+      aria-label="Loading report"
+      className="overflow-hidden rounded-xl border border-border"
+    >
+      <span className="sr-only">Loading report...</span>
+      <div className="flex items-center gap-4 border-b border-border bg-muted/55 px-4 py-3.5">
+        {headerWidths.map((w) => (
+          <div
+            key={w}
+            className="h-3.5 animate-pulse rounded bg-muted-foreground/20"
+            style={{ width: w }}
+          />
+        ))}
+      </div>
+      <div>
+        {Array.from({ length: rows }).map((_, rowIdx) => (
+          <div
+            key={rowIdx}
+            className="flex items-center gap-4 border-b border-border/60 px-4 py-3.5 last:border-0"
+          >
+            {rowWidths.map((w) => (
+              <div
+                key={w}
+                className="h-3.5 animate-pulse rounded bg-muted"
+                style={{ width: w }}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function ReportActionButtons({
   pending,
   onAction,
@@ -210,57 +251,65 @@ function ReportActionButtons({
       <Button
         type="button"
         variant="outline"
+        size="icon"
         onClick={() => onAction('view')}
         disabled={busy}
-        className="h-10 gap-2 rounded-full"
+        aria-label="View report"
+        title="View"
+        className="size-10 rounded-full"
       >
         {pending === 'view' ? (
-          <Loader2 className="size-4 animate-spin" />
+          <Loader2 className="size-[18px] animate-spin" />
         ) : (
-          <Eye className="size-4" />
+          <Eye className="size-[18px]" />
         )}
-        View
       </Button>
       <Button
         type="button"
+        size="icon"
         onClick={() => onAction('excel')}
         disabled={busy}
-        className="bg-brand-gradient h-10 gap-2 rounded-full px-5 text-white shadow-md shadow-primary/20 hover:opacity-95"
+        aria-label="Download Excel"
+        title="Download Excel"
+        className="bg-brand-gradient size-10 rounded-full text-white shadow-md shadow-primary/20 hover:opacity-95"
       >
         {pending === 'excel' ? (
-          <Loader2 className="size-4 animate-spin" />
+          <Loader2 className="size-[18px] animate-spin" />
         ) : (
-          <FileSpreadsheet className="size-4" />
+          <FileSpreadsheet className="size-[18px]" />
         )}
-        Download Excel
       </Button>
       <Button
         type="button"
         variant="outline"
+        size="icon"
         onClick={() => onAction('print')}
         disabled={busy}
-        className="h-10 gap-2 rounded-full"
+        aria-label="Print report"
+        title="Print"
+        className="size-10 rounded-full"
       >
         {pending === 'print' ? (
-          <Loader2 className="size-4 animate-spin" />
+          <Loader2 className="size-[18px] animate-spin" />
         ) : (
-          <Printer className="size-4" />
+          <Printer className="size-[18px]" />
         )}
-        Print
       </Button>
       <Button
         type="button"
         variant="outline"
+        size="icon"
         onClick={() => onAction('pdf')}
         disabled={busy}
-        className="h-10 gap-2 rounded-full"
+        aria-label="Download PDF"
+        title="Download PDF"
+        className="size-10 rounded-full"
       >
         {pending === 'pdf' ? (
-          <Loader2 className="size-4 animate-spin" />
+          <Loader2 className="size-[18px] animate-spin" />
         ) : (
-          <FileDown className="size-4" />
+          <FileDown className="size-[18px]" />
         )}
-        Download PDF
       </Button>
     </div>
   )
@@ -291,8 +340,16 @@ export function ReportsPage() {
     pendingAction?.kind === reportKind ? pendingAction.action : null
   const [previewData, setPreviewData] = useState<ReportPreviewData | null>(null)
   const [previewCacheKey, setPreviewCacheKey] = useState('')
-  const [previewOpen, setPreviewOpen] = useState(false)
-  const [autoPrint, setAutoPrint] = useState(false)
+  // View data is shown inline on the same page (no popup), auto-loaded
+  // by default with the pre-filled dates; skeleton while fetching.
+  const [listLoading, setListLoading] = useState(false)
+  const [printArmed, setPrintArmed] = useState(false)
+  const [viewScrollArmed, setViewScrollArmed] = useState(false)
+  const printRef = useRef<HTMLDivElement>(null)
+  const previewSectionRef = useRef<HTMLDivElement>(null)
+  const [generatedOn] = useState(() =>
+    formatDateDDMMYYYY(new Date().toISOString()),
+  )
   // Stock list is loaded inline on the page (GET /po-stock-report).
   const [stockLoading, setStockLoading] = useState(false)
   const [stockError, setStockError] = useState('')
@@ -466,6 +523,33 @@ export function ReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind])
 
+  // Default view: auto-load the current report on mount (default dates
+  // are already filled). Stock is handled by loadStock above.
+  useEffect(() => {
+    if (kind === 'stock') return
+    let cancelled = false
+    setListLoading(true)
+    ensureData(kind)
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          toast.error(
+            getReportErrorMessage(
+              error,
+              `Failed to load ${REPORT_META[kind].title}.`,
+            ),
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setListLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+    // Mount-only: kind is fixed for this page instance (route remounts).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const stockRows =
     previewData?.kind === 'stock' ? previewData.rows : []
   // Product ID is not shown in the on-page list (exports keep all columns).
@@ -480,24 +564,71 @@ export function ReportsPage() {
     (c) => stockTotals[c.key] !== undefined,
   )
 
+  // Inline preview: visible only while filters match the fetched data.
+  const showPreview = Boolean(
+    previewData &&
+      previewData.kind === kind &&
+      previewCacheKey === cacheKeyFor(kind),
+  )
+  const previewColumns =
+    previewData?.kind === 'stock'
+      ? previewData.columns.filter((c) => c.key !== 'product_id')
+      : (previewData?.columns ?? [])
+  const previewTotals = previewData
+    ? computeReportTotals(
+        previewData.rows,
+        previewColumns.map((c) => c.key),
+      )
+    : {}
+  const previewFirstTotalIdx = previewColumns.findIndex(
+    (c) => previewTotals[c.key] !== undefined,
+  )
+
+  const handlePrint = useReactToPrint({
+    contentRef: printRef,
+    documentTitle: previewData?.fileNameBase ?? 'Report',
+  })
+
+  useEffect(() => {
+    if (!printArmed || !showPreview) return
+    const timer = window.setTimeout(() => {
+      handlePrint()
+      setPrintArmed(false)
+    }, 350)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [printArmed, showPreview, previewData])
+
+  useEffect(() => {
+    if (!viewScrollArmed || !showPreview) return
+    const timer = window.setTimeout(() => {
+      previewSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      })
+      setViewScrollArmed(false)
+    }, 50)
+    return () => window.clearTimeout(timer)
+  }, [viewScrollArmed, showPreview])
+
   const handleAction = async (reportKind: ReportKind, action: ReportAction) => {
     if (pendingAction) return
     if (!validateFor(reportKind)) return
 
     const meta = REPORT_META[reportKind]
+    if (action === 'view') setListLoading(true)
     setPendingAction({ kind: reportKind, action })
     try {
       const data = await ensureData(reportKind)
 
       if (action === 'view') {
-        setPreviewOpen(true)
+        setViewScrollArmed(true)
       } else if (action === 'print') {
         if (data.rows.length === 0) {
           toast.error(`No ${meta.title} records found to print.`)
           return
         }
-        setAutoPrint(true)
-        setPreviewOpen(true)
+        setPrintArmed(true)
       } else if (action === 'excel') {
         if (data.rows.length === 0) {
           toast.error(
@@ -536,11 +667,12 @@ export function ReportsPage() {
       )
     } finally {
       setPendingAction(null)
+      setListLoading(false)
     }
   }
 
   return (
-    <div className="flex h-full flex-col gap-5">
+    <div className="space-y-5">
       <PageHeader
         title="Reports"
         subtitle="View, download, print purchase order, delivery challan and stock reports."
@@ -626,10 +758,7 @@ export function ReportsPage() {
           
 
             {stockLoading ? (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-10 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin text-primary" />
-                Loading stock...
-              </div>
+              <ReportListSkeleton rows={4} />
             ) : stockError ? (
               <div className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-5 text-center">
                 <p className="text-sm text-destructive">{stockError}</p>
@@ -770,16 +899,152 @@ export function ReportsPage() {
         reports. Stock always shows the current balance.
       </p>
 
-      <ReportPreviewDialog
-        data={previewData}
-        open={previewOpen}
-        autoPrint={autoPrint}
-        onAutoPrintHandled={() => setAutoPrint(false)}
-        onOpenChange={(open) => {
-          setPreviewOpen(open)
-          if (!open) setAutoPrint(false)
-        }}
-      />
+      {listLoading ? (
+        <section aria-busy="true" className="space-y-3">
+          <div className="h-4 w-56 max-w-full animate-pulse rounded bg-muted" />
+          <ReportListSkeleton rows={5} />
+        </section>
+      ) : showPreview && previewData ? (
+        <section ref={previewSectionRef} className="scroll-mt-2 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                {previewData.title} — Preview
+              </span>{' '}
+              · {previewData.subtitle} · {previewData.rows.length} record
+              {previewData.rows.length === 1 ? '' : 's'}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Hide preview"
+              title="Hide preview"
+              onClick={() => {
+                setPreviewData(null)
+                setPreviewCacheKey('')
+              }}
+              className="size-8 rounded-full"
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+
+          <div
+            ref={printRef}
+            className="rounded-2xl border border-border bg-card p-3.5 shadow-xs sm:p-5 print:border-none print:bg-white print:p-6 print:text-slate-900 print:shadow-none"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3 print:border-slate-200">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/logo.png"
+                  alt="Mac PO CRM"
+                  className="size-9 rounded-lg border border-border bg-white object-contain p-0.5"
+                />
+                <div>
+                  <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    Mac PO CRM
+                  </p>
+                  <h2 className="text-base font-bold tracking-tight">
+                    {previewData.sheetTitle.toUpperCase()}
+                  </h2>
+                </div>
+              </div>
+              <div className="text-right text-xs text-muted-foreground">
+                <p>{previewData.subtitle}</p>
+                <p className="mt-0.5">Generated on {generatedOn}</p>
+              </div>
+            </div>
+
+            {previewData.rows.length === 0 ? (
+              <p className="py-10 text-center text-sm text-muted-foreground">
+                No records found for the selected filters.
+              </p>
+            ) : (
+              <div className="mt-4 max-h-[60dvh] overflow-auto rounded-xl border border-border print:max-h-none print:overflow-visible">
+                <table className="w-full border-collapse text-left text-sm print:text-xs">
+                  <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-muted print:[&_th]:bg-slate-100">
+                    <tr className="border-b border-border text-muted-foreground print:border-slate-200 print:text-slate-700">
+                      <th className="px-3 py-2.5 text-center text-[11px] font-semibold tracking-wider uppercase sm:px-4">
+                        Sl No
+                      </th>
+                      {previewColumns.map((col) => (
+                        <th
+                          key={col.key}
+                          className={cn(
+                            'px-3 py-2.5 text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase sm:px-4',
+                            col.align === 'center' && 'text-center',
+                            col.align === 'right' && 'text-right',
+                          )}
+                        >
+                          {col.header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previewData.rows.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/40 print:border-slate-200 print:hover:bg-transparent"
+                      >
+                        <td className="px-3 py-2.5 text-center tabular-nums text-muted-foreground sm:px-4 print:text-slate-500">
+                          {idx + 1}
+                        </td>
+                        {previewColumns.map((col) => (
+                          <td
+                            key={col.key}
+                            className={cn(
+                              'px-3 py-2.5 whitespace-nowrap sm:px-4',
+                              col.align === 'center' && 'text-center',
+                              col.align === 'right' && 'text-right tabular-nums',
+                            )}
+                          >
+                            {formatReportCellValue(col.key, row[col.key])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                  {previewFirstTotalIdx >= 0 ? (
+                    <tfoot>
+                      <tr className="border-t border-border bg-muted/55 font-semibold print:border-slate-300 print:bg-slate-50">
+                        <td
+                          className="px-3 py-2.5 text-right sm:px-4"
+                          colSpan={previewFirstTotalIdx + 1}
+                        >
+                          TOTAL
+                        </td>
+                        {previewColumns.slice(previewFirstTotalIdx).map((col) => (
+                          <td
+                            key={col.key}
+                            className="px-3 py-2.5 text-right tabular-nums sm:px-4"
+                          >
+                            {previewTotals[col.key] !== undefined
+                              ? previewTotals[col.key]
+                              : ''}
+                          </td>
+                        ))}
+                      </tr>
+                    </tfoot>
+                  ) : (
+                    <tfoot>
+                      <tr className="border-t border-border bg-muted/55 font-semibold print:border-slate-300 print:bg-slate-50">
+                        <td
+                          colSpan={previewColumns.length + 1}
+                          className="px-3 py-2.5 sm:px-4"
+                        >
+                          Total Records: {previewData.rows.length}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      ) : null}
     </div>
   )
 }
