@@ -18,6 +18,7 @@ export function DcChallanPage() {
   const handlePrint = useReactToPrint({
     contentRef: slipRef,
     documentTitle: dc?.dc_ref ? `Delivery-Challan-${dc.dc_ref}` : 'Delivery-Challan',
+    pageStyle: '@page { margin: 12mm; }',
   })
 
   const subs = dc?.subs ?? []

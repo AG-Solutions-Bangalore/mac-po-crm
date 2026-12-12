@@ -1,27 +1,6 @@
-import { useMemo, useState } from 'react'
-import {
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardList,
-  Clock,
-  Eye,
-  History,
-  Loader2,
-  PackageCheck,
-  Pencil,
-  Plus,
-  Printer,
-  RefreshCw,
-  Search,
-  XCircle,
-} from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -38,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import {
   getApiErrorMessage,
   getApiMessage,
@@ -46,6 +26,25 @@ import {
 import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import type { PoStatus } from '@/types/po'
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Eye,
+  History,
+  Loader2,
+  PackageCheck,
+  Pencil,
+  Printer,
+  RefreshCw,
+  Search,
+  XCircle
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import {
   areAllOrderQuantitiesReceived,
   normalizePoStatus,
@@ -198,14 +197,7 @@ export function PoListPage() {
                 className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
               />
             </Button>
-            <Button
-              type="button"
-              onClick={() => navigate('/po/create')}
-              className="bg-brand-gradient h-10 gap-2 rounded-full px-5 text-white shadow-md shadow-primary/20 hover:opacity-95"
-            >
-              <Plus className="size-4" />
-              New PO
-            </Button>
+            
           </>
         }
       />

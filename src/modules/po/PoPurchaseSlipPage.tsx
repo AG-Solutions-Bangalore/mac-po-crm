@@ -18,6 +18,7 @@ export function PoPurchaseSlipPage() {
   const handlePrint = useReactToPrint({
     contentRef: slipRef,
     documentTitle: po?.po_ref ? `Purchase-Slip-${po.po_ref}` : 'Purchase-Slip',
+    pageStyle: '@page { margin: 12mm; }',
   })
 
   const orderedSubs = (po?.subs ?? []).filter(

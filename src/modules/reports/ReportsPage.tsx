@@ -614,6 +614,8 @@ export function ReportsPage() {
   const handlePrint = useReactToPrint({
     contentRef: printRef,
     documentTitle: previewData?.fileNameBase ?? 'Report',
+    // Safe print margins so content never touches/cuts at page edges.
+    pageStyle: '@page { margin: 12mm; }',
   })
 
   useEffect(() => {
@@ -827,7 +829,7 @@ export function ReportsPage() {
             ) : (
               <div
                 ref={printRef}
-                className="max-h-[55dvh] overflow-auto rounded-xl border border-border print:max-h-none print:overflow-visible print:rounded-none print:border-none"
+                className="max-h-[55dvh] overflow-auto rounded-xl border border-border print:max-h-none print:overflow-visible print:rounded-none print:border-none print:p-4"
               >
                 <div className="hidden border-b border-slate-200 pb-3 print:mb-3 print:block">
                   <h2 className="text-base font-bold tracking-tight text-slate-900">
