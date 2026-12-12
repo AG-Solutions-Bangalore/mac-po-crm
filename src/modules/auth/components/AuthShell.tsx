@@ -111,7 +111,7 @@ export function AuthShell({ eyebrow, title, subtitle, children }: AuthShellProps
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="text-[2rem] leading-tight font-bold tracking-tight">
+          <h1 className="text-3xl leading-tight font-bold tracking-tight sm:text-[2rem]">
             {title}
           </h1>
           <div className="mt-2.5 text-sm leading-relaxed text-muted-foreground">

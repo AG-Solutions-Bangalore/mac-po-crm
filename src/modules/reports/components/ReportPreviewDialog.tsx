@@ -136,7 +136,7 @@ export function ReportPreviewDialog({
         <div className="min-h-0 flex-1 overflow-auto">
           <div
             ref={sheetRef}
-            className="rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xs print:border-none print:p-6 print:shadow-none"
+            className="rounded-xl border border-slate-200 bg-white p-3.5 text-slate-900 shadow-xs print:border-none print:p-6 print:shadow-none sm:p-5"
           >
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
               <div className="flex items-center gap-3">

@@ -419,7 +419,7 @@ function PoFormInner({
                       <TableHead className="w-32 text-right">
                         Summary Qty
                       </TableHead>
-                      <TableHead className="w-40">Order Qty</TableHead>
+                      <TableHead className="w-32 sm:w-40">Order Qty</TableHead>
                       {isEdit ? (
                         <>
                           <TableHead className="w-32">Sub Status</TableHead>
@@ -469,7 +469,7 @@ function PoFormInner({
                               })
                             }
                             disabled={!row.po_sub_isOrder}
-                            className="h-8 w-32 tabular-nums"
+                            className="h-9 w-24 tabular-nums sm:w-32"
                           />
                         </TableCell>
                         {isEdit ? (
@@ -498,7 +498,7 @@ function PoFormInner({
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:items-center sm:justify-end [&_button]:w-full sm:[&_button]:w-auto">
               <Button
                 type="button"
                 variant="outline"

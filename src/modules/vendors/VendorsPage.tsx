@@ -207,7 +207,7 @@ export function VendorsPage() {
       />
 
       {/* Compact Summary Strip */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {[
           {
             key: 'all' as const,
@@ -237,7 +237,7 @@ export function VendorsPage() {
                 setStatusFilter(item.key)
                 setPage(1)
               }}
-              className={`bento-shadow flex items-center justify-between rounded-2xl border px-4 py-3.5 text-left transition-all hover:-translate-y-0.5 ${
+              className={`bento-shadow flex items-center justify-between rounded-2xl border px-3 py-3 text-left transition-all hover:-translate-y-0.5 sm:px-4 sm:py-3.5 ${
                 isSelected
                   ? 'border-primary/40 bg-card ring-2 ring-primary/15'
                   : 'border-border/80 bg-card'
@@ -247,12 +247,12 @@ export function VendorsPage() {
                 <p className="text-xs font-medium text-muted-foreground">
                   {item.label}
                 </p>
-                <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+                <p className="mt-1 text-xl font-bold text-foreground tabular-nums sm:text-2xl">
                   {item.count}
                 </p>
               </div>
               <span
-                className={`flex size-9 items-center justify-center rounded-xl text-xs font-bold ${item.tint}`}
+                className={`hidden size-9 items-center justify-center rounded-xl text-xs font-bold sm:flex ${item.tint}`}
               >
                 <Building2 className="size-4" />
               </span>

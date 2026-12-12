@@ -134,7 +134,7 @@ export function PoPurchaseSlipDialog({
         ) : (
           <div
             ref={slipRef}
-            className="rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xs print:border-none print:p-8 print:shadow-none"
+            className="rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xs print:border-none print:p-8 print:shadow-none sm:p-6"
           >
             {/* Slip Header */}
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">

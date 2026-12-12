@@ -176,7 +176,7 @@ export function AppLayout() {
                 alt="Mac PO CRM Logo"
                 className="size-8 shrink-0 rounded-full bg-muted object-contain p-0.5"
               />
-              <div className="flex items-baseline gap-1.5 leading-none">
+              <div className="flex items-baseline gap-1.5 leading-none max-[400px]:hidden">
                 <span className="text-sm font-bold tracking-tight text-foreground">
                   Mac PO
                 </span>
@@ -235,7 +235,7 @@ export function AppLayout() {
                     {user?.email || 'Admin'}
                   </p>
                 </div>
-                <ChevronDown className="size-3.5 text-muted-foreground" />
+                <ChevronDown className="size-3.5 text-muted-foreground max-[400px]:hidden" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52 rounded-2xl">
                 <DropdownMenuGroup>

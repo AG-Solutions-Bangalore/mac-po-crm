@@ -36,7 +36,7 @@ export function AuthInput({
         <input
           id={id}
           className={cn(
-            'h-12 w-full rounded-2xl border border-border bg-card pr-4 pl-11 text-sm text-foreground shadow-sm transition outline-none placeholder:text-muted-foreground/60 hover:border-foreground/25 focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/15',
+            'h-12 w-full rounded-2xl border border-border bg-card pr-4 pl-11 text-base text-foreground shadow-sm transition outline-none placeholder:text-muted-foreground/60 hover:border-foreground/25 focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/15',
             trailing ? 'pr-12' : 'pr-4',
             className,
           )}

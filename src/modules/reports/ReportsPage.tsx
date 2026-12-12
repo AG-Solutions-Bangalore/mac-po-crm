@@ -432,8 +432,10 @@ export function ReportsPage() {
 
   const stockRows =
     previewData?.kind === 'stock' ? previewData.rows : []
-  const stockColumns =
+  // Product ID is not shown in the on-page list (exports keep all columns).
+  const stockColumns = (
     previewData?.kind === 'stock' ? previewData.columns : []
+  ).filter((c) => c.key !== 'product_id')
   const stockTotals = computeReportTotals(
     stockRows,
     stockColumns.map((c) => c.key),

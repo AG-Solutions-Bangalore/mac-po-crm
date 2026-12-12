@@ -167,7 +167,7 @@ export function PoDetailPage() {
         </Card>
       ) : (
         <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <Card size="sm">
               <CardContent className="space-y-1.5">
                 <div className="text-xs font-medium text-muted-foreground">

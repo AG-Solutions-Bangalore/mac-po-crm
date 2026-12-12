@@ -418,7 +418,7 @@ function DcFormInner({
                     <TableRow className="bg-muted/50 hover:bg-muted/50">
                       <TableHead>Product</TableHead>
                       <TableHead className="w-28 text-right">Balance</TableHead>
-                      <TableHead className="w-36">Quantity</TableHead>
+                      <TableHead className="w-28 sm:w-36">Quantity</TableHead>
                       {isEdit ? (
                         <TableHead className="w-28">Sub Status</TableHead>
                       ) : null}
@@ -451,7 +451,7 @@ function DcFormInner({
 
                       return (
                         <TableRow key={row.key}>
-                          <TableCell className="min-w-[240px]">
+                          <TableCell className="min-w-[170px] sm:min-w-[240px]">
                             <SearchableSelect
                               items={rowStockOptions}
                               value={row.dc_sub_product_id}
@@ -485,7 +485,7 @@ function DcFormInner({
                                   dc_sub_qnty: e.target.value,
                                 })
                               }
-                              className={`h-8 w-28 tabular-nums ${
+                              className={`h-9 w-24 tabular-nums sm:w-28 ${
                                 exceeds ? 'border-destructive' : ''
                               }`}
                             />
@@ -520,7 +520,7 @@ function DcFormInner({
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:items-center sm:justify-end [&_button]:w-full sm:[&_button]:w-auto">
               <Button
                 type="button"
                 variant="outline"
