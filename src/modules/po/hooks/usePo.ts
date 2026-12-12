@@ -3,7 +3,11 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query'
+import { DC_QUERY_KEYS } from '@/modules/dc/hooks/useDc'
+import { DASHBOARD_QUERY_KEYS } from '@/modules/dashboard/hooks/useDashboard'
+import { PROJECT_QUERY_KEYS } from '@/modules/projects/hooks/useProjects'
 import type {
   CreatePoPayload,
   PoQueryParams,
@@ -19,6 +23,21 @@ export const PO_QUERY_KEYS = {
   detail: (id: string | number) => ['po', 'detail', String(id)] as const,
   activeVendors: ['activeVendors'] as const,
   cyears: ['panel-fetch-cyear'] as const,
+}
+
+/**
+ * After any PO mutation, refresh everything that depends on PO data:
+ * PO lists/details/history, DC stock balances (PO quantities feed the
+ * stock), dashboard counts, and project summaries.
+ */
+function invalidatePoRelated(queryClient: QueryClient, id?: string | number) {
+  queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
+  if (id !== undefined) {
+    queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.detail(id) })
+  }
+  queryClient.invalidateQueries({ queryKey: DC_QUERY_KEYS.stockItems })
+  queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.poDashboard })
+  queryClient.invalidateQueries({ queryKey: PROJECT_QUERY_KEYS.all })
 }
 
 export function useCyearsQuery() {
@@ -69,7 +88,7 @@ export function useCreatePoMutation() {
   return useMutation({
     mutationFn: (payload: CreatePoPayload) => poApi.createPo(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
+      invalidatePoRelated(queryClient)
     },
   })
 }
@@ -85,8 +104,7 @@ export function useUpdatePoMutation() {
       payload: UpdatePoPayload
     }) => poApi.updatePo(id, payload),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.detail(id) })
+      invalidatePoRelated(queryClient, id)
     },
   })
 }
@@ -102,8 +120,7 @@ export function useUpdatePoStatusMutation() {
       payload: UpdatePoStatusPayload
     }) => poApi.updatePoStatus(id, payload),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.detail(id) })
+      invalidatePoRelated(queryClient, id)
     },
   })
 }
@@ -113,7 +130,7 @@ export function useDeletePoSubMutation() {
   return useMutation({
     mutationFn: (subId: string | number) => poApi.deletePoSub(subId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
+      invalidatePoRelated(queryClient)
     },
   })
 }
@@ -129,8 +146,7 @@ export function useUpdatePoReceivedMutation() {
       payload: UpdatePoReceivedPayload
     }) => poApi.updatePoReceived(id, payload),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.detail(id) })
+      invalidatePoRelated(queryClient, id)
     },
   })
 }

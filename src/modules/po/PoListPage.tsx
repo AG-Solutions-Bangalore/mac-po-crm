@@ -91,6 +91,38 @@ export function PoListPage() {
     year: yearFilter,
     status: statusTab,
   })
+  // Dedicated totals (per_page=1, only `total` is used) so the status
+  // cards don't depend on the current page/filtered items: "All Orders"
+  // always shows the overall total for the current search/year, and
+  // switching status tabs never changes any card count.
+  const allCountQuery = usePoListQuery({
+    page: 1,
+    per_page: 1,
+    search: debouncedSearch,
+    year: yearFilter,
+    status: 'all',
+  })
+  const pendingCountQuery = usePoListQuery({
+    page: 1,
+    per_page: 1,
+    search: debouncedSearch,
+    year: yearFilter,
+    status: 'Pending',
+  })
+  const receivedCountQuery = usePoListQuery({
+    page: 1,
+    per_page: 1,
+    search: debouncedSearch,
+    year: yearFilter,
+    status: 'Received',
+  })
+  const cancelCountQuery = usePoListQuery({
+    page: 1,
+    per_page: 1,
+    search: debouncedSearch,
+    year: yearFilter,
+    status: 'Cancel',
+  })
   const statusMutation = useUpdatePoStatusMutation()
 
   const filteredItems = useMemo(() => {
@@ -157,24 +189,24 @@ export function PoListPage() {
   const currentPage = data?.currentPage ?? 1
   const lastPage = data?.lastPage ?? 1
 
-  const statusCounts = useMemo(() => {
-    const items = data?.items ?? []
-    let pending = 0
-    let received = 0
-    let cancel = 0
-    for (const item of items) {
-      const s = normalizePoStatus(item.po_status ?? item.status)
-      if (s === 'Received') received += 1
-      else if (s === 'Cancel') cancel += 1
-      else pending += 1
-    }
-    return {
-      all: data?.total ?? items.length,
-      Pending: pending,
-      Received: received,
-      Cancel: cancel,
-    }
-  }, [data?.items, data?.total])
+  const statusCounts = {
+    all:
+      allCountQuery.data?.total ??
+      (statusTab === 'all' ? data?.total : undefined) ??
+      '—',
+    Pending:
+      pendingCountQuery.data?.total ??
+      (statusTab === 'Pending' ? data?.total : undefined) ??
+      '—',
+    Received:
+      receivedCountQuery.data?.total ??
+      (statusTab === 'Received' ? data?.total : undefined) ??
+      '—',
+    Cancel:
+      cancelCountQuery.data?.total ??
+      (statusTab === 'Cancel' ? data?.total : undefined) ??
+      '—',
+  }
 
   return (
     <div className="space-y-5">

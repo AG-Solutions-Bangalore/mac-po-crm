@@ -3,7 +3,9 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query'
+import { PO_QUERY_KEYS } from '@/modules/po/hooks/usePo'
 import type {
   CreateVendorPayload,
   UpdateVendorPayload,
@@ -16,6 +18,23 @@ export const VENDOR_QUERY_KEYS = {
   list: (params: VendorsQueryParams) => ['vendors', 'list', params] as const,
   detail: (id: string | number) => ['vendors', 'detail', String(id)] as const,
   states: ['panel-fetch-state'] as const,
+}
+
+/**
+ * After any vendor mutation, refresh vendor lists/details AND the
+ * active-vendors dropdown used by PO form + reports (it is cached
+ * separately with refetchOnMount: false, so without this a newly
+ * created/active vendor would stay invisible there).
+ */
+function invalidateVendorRelated(
+  queryClient: QueryClient,
+  id?: string | number,
+) {
+  queryClient.invalidateQueries({ queryKey: VENDOR_QUERY_KEYS.all })
+  if (id !== undefined) {
+    queryClient.invalidateQueries({ queryKey: VENDOR_QUERY_KEYS.detail(id) })
+  }
+  queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.activeVendors })
 }
 
 export function useStatesQuery() {
@@ -57,7 +76,7 @@ export function useCreateVendorMutation() {
   return useMutation({
     mutationFn: (payload: CreateVendorPayload) => vendorApi.createVendor(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: VENDOR_QUERY_KEYS.all })
+      invalidateVendorRelated(queryClient)
     },
   })
 }
@@ -73,8 +92,7 @@ export function useUpdateVendorMutation() {
       payload: UpdateVendorPayload
     }) => vendorApi.updateVendor(id, payload),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: VENDOR_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: VENDOR_QUERY_KEYS.detail(id) })
+      invalidateVendorRelated(queryClient, id)
     },
   })
 }
@@ -90,8 +108,7 @@ export function useUpdateVendorStatusMutation() {
       payload: UpdateVendorStatusPayload
     }) => vendorApi.updateVendorStatus(id, payload),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: VENDOR_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: VENDOR_QUERY_KEYS.detail(id) })
+      invalidateVendorRelated(queryClient, id)
     },
   })
 }

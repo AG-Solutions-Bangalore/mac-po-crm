@@ -86,13 +86,16 @@ function getTodayIso(): string {
 }
 
 function buildRowsFromSummary(items: SummaryProductState[]): SubRowForm[] {
+  // Start unselected with empty quantity — the user explicitly picks
+  // items and quantities instead of inheriting pre-filled old values.
+  // Checking an item auto-fills its summary quantity (see onChange).
   return items.map((item, idx) => ({
     key: `summary-${item.product_id}-${idx}`,
     po_sub_product_id: item.product_id,
     product_name: item.product_name,
     po_sub_qnty: Number(item.quantity) || 0,
-    po_sub_isOrder: true,
-    po_sub_order_qnty: String(Number(item.quantity) || 0),
+    po_sub_isOrder: false,
+    po_sub_order_qnty: '0',
     po_sub_status: 'Pending',
   }))
 }
@@ -620,9 +623,12 @@ export function PoFormPage() {
     return []
   }, [isEdit, po, state?.summaryProducts, revQuery.data?.subs])
 
+  // Create: key by the navigation entry itself (location.key is unique
+  // per history entry) so every entry into Create PO starts fresh and
+  // never reuses values from a previous create/edit session.
   const formKey = isEdit
     ? `edit-${po?.id ?? 'loading'}-${po?.subs?.length ?? 0}`
-    : `create-${revId ?? 'state'}-${initialSubs.length}`
+    : `create-${location.key}`
 
   return (
     <div className="space-y-5">
