@@ -48,7 +48,6 @@ import {
   areAllOrderQuantitiesReceived,
   normalizePoStatus,
 } from './api/poApi'
-import { PoPurchaseSlipDialog } from './components/PoPurchaseSlipDialog'
 import { PoReceiveDialog } from './components/PoReceiveDialog'
 import { usePoDetailQuery, useUpdatePoStatusMutation } from './hooks/usePo'
 
@@ -56,7 +55,6 @@ export function PoDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [receiveOpen, setReceiveOpen] = useState(false)
-  const [slipOpen, setSlipOpen] = useState(false)
 
   const poQuery = usePoDetailQuery(id)
   const statusMutation = useUpdatePoStatusMutation()
@@ -113,7 +111,7 @@ export function PoDetailPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setSlipOpen(true)}
+                  onClick={() => navigate(`/po/${po.id}/slip`)}
                   className="gap-2"
                 >
                   <Printer className="size-4" />
@@ -331,12 +329,6 @@ export function PoDetailPage() {
         poId={id ?? null}
         open={receiveOpen}
         onOpenChange={setReceiveOpen}
-      />
-
-      <PoPurchaseSlipDialog
-        poId={id ?? null}
-        open={slipOpen}
-        onOpenChange={setSlipOpen}
       />
     </div>
   )

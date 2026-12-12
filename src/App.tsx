@@ -53,6 +53,11 @@ const PoFormPage = lazy(() =>
     default: m.PoFormPage,
   })),
 )
+const PoPurchaseSlipPage = lazy(() =>
+  import('@/modules/po/PoPurchaseSlipPage').then((m) => ({
+    default: m.PoPurchaseSlipPage,
+  })),
+)
 const DcListPage = lazy(() =>
   import('@/modules/dc/DcListPage').then((m) => ({
     default: m.DcListPage,
@@ -66,6 +71,11 @@ const DcDetailPage = lazy(() =>
 const DcFormPage = lazy(() =>
   import('@/modules/dc/DcFormPage').then((m) => ({
     default: m.DcFormPage,
+  })),
+)
+const DcChallanPage = lazy(() =>
+  import('@/modules/dc/DcChallanPage').then((m) => ({
+    default: m.DcChallanPage,
   })),
 )
 const ReportsPage = lazy(() =>
@@ -151,10 +161,15 @@ export function App() {
                       <Route path="po/create" element={<PoFormPage />} />
                       <Route path="po/:id" element={<PoDetailPage />} />
                       <Route path="po/:id/edit" element={<PoFormPage />} />
+                      <Route
+                        path="po/:id/slip"
+                        element={<PoPurchaseSlipPage />}
+                      />
                       <Route path="dc" element={<DcListPage />} />
                       <Route path="dc/create" element={<DcFormPage />} />
                       <Route path="dc/:id" element={<DcDetailPage />} />
                       <Route path="dc/:id/edit" element={<DcFormPage />} />
+                      <Route path="dc/:id/slip" element={<DcChallanPage />} />
                       <Route
                         path="reports"
                         element={<Navigate to="/reports/po" replace />}

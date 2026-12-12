@@ -52,7 +52,6 @@ import {
   poApi,
 } from './api/poApi'
 import { PoHistoryDialog } from './components/PoHistoryDialog'
-import { PoPurchaseSlipDialog } from './components/PoPurchaseSlipDialog'
 import { PoReceiveDialog } from './components/PoReceiveDialog'
 import {
   useCyearsQuery,
@@ -78,8 +77,6 @@ export function PoListPage() {
   const [page, setPage] = useState(1)
   const [receivePoId, setReceivePoId] = useState<string | number | null>(null)
   const [receiveOpen, setReceiveOpen] = useState(false)
-  const [slipPoId, setSlipPoId] = useState<string | number | null>(null)
-  const [slipOpen, setSlipOpen] = useState(false)
   const [historyPoRef, setHistoryPoRef] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [updatingStatusId, setUpdatingStatusId] = useState<
@@ -476,10 +473,7 @@ export function PoListPage() {
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => {
-                                  setSlipPoId(po.id)
-                                  setSlipOpen(true)
-                                }}
+                                onClick={() => navigate(`/po/${po.id}/slip`)}
                                 aria-label={`Purchase slip for PO ${po.po_ref || po.id}`}
                                 title="Purchase Slip"
                               >
@@ -557,12 +551,6 @@ export function PoListPage() {
         poId={receivePoId}
         open={receiveOpen}
         onOpenChange={setReceiveOpen}
-      />
-
-      <PoPurchaseSlipDialog
-        poId={slipPoId}
-        open={slipOpen}
-        onOpenChange={setSlipOpen}
       />
 
       <PoHistoryDialog
