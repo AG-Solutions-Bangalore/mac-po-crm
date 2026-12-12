@@ -71,19 +71,20 @@ export function ForgotPasswordPage() {
   if (sentEmail) {
     return (
       <AuthShell
+        eyebrow="Password recovery"
         title="Check your inbox"
         subtitle={
           <>
             We sent your password to{' '}
-            <span className="font-medium break-words text-base-content/80">
+            <span className="font-medium break-words text-foreground">
               {sentEmail}
             </span>
             .
           </>
         }
       >
-        <div className="space-y-5">
-          <div className="flex items-start gap-3 rounded-2xl border border-border bg-status-approved-card p-4">
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-2xl border border-status-approved/25 bg-status-approved-card p-4">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-status-approved-bg text-status-approved">
               <MailCheck className="size-5" />
             </span>
@@ -102,7 +103,7 @@ export function ForgotPasswordPage() {
             to="/login"
             className={cn(
               buttonVariants(),
-              'bg-brand-gradient h-11 w-full gap-2 rounded-xl text-white shadow-sm hover:opacity-95',
+              'bg-brand-gradient h-12 w-full gap-2 rounded-2xl text-[15px] text-white shadow-md shadow-primary/25 hover:opacity-95',
             )}
           >
             <ArrowLeft className="size-4" />
@@ -124,10 +125,11 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthShell
+      eyebrow="Password recovery"
       title="Forgot your password?"
       subtitle="Enter your username and the email registered on your account. We'll send your password to your inbox."
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <AuthInput
           id="username"
           label="Username"
@@ -157,7 +159,7 @@ export function ForgotPasswordPage() {
         <Button
           type="submit"
           disabled={forgotMutation.isPending}
-          className="bg-brand-gradient mt-2 h-11 w-full gap-2 rounded-xl text-white shadow-sm hover:opacity-95"
+          className="bg-brand-gradient mt-1 h-12 w-full gap-2 rounded-2xl text-[15px] text-white shadow-md shadow-primary/25 hover:opacity-95"
         >
           {forgotMutation.isPending ? (
             <>
@@ -175,7 +177,7 @@ export function ForgotPasswordPage() {
         <div className="pt-1 text-center">
           <Link
             to="/login"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-base-content/60 transition hover:text-base-content hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground hover:underline"
           >
             <ArrowLeft className="size-4" />
             Back to Sign In

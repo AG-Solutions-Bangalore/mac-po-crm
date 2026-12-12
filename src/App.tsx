@@ -155,7 +155,17 @@ export function App() {
                       <Route path="dc/create" element={<DcFormPage />} />
                       <Route path="dc/:id" element={<DcDetailPage />} />
                       <Route path="dc/:id/edit" element={<DcFormPage />} />
-                      <Route path="reports" element={<ReportsPage />} />
+                      <Route
+                        path="reports"
+                        element={<Navigate to="/reports/po" replace />}
+                      />
+                      <Route path="reports/po" element={<ReportsPage />} />
+                      <Route path="reports/dc" element={<ReportsPage />} />
+                      <Route path="reports/stock" element={<ReportsPage />} />
+                      <Route
+                        path="reports/stock-details"
+                        element={<ReportsPage />}
+                      />
                     </Route>
                   </Route>
 

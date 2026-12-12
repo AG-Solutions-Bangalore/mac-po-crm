@@ -9,9 +9,11 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   Plus,
   Search,
   Truck,
+  Warehouse,
   X,
 } from 'lucide-react'
 import {
@@ -32,6 +34,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import {
   Tooltip,
   TooltipContent,
@@ -72,13 +79,24 @@ const NAV_ITEMS = [
     icon: Truck,
     prefetch: () => import('@/modules/dc/DcListPage'),
   },
-  {
-    label: 'Reports',
-    to: '/reports',
-    icon: BarChart3,
-    prefetch: () => import('@/modules/reports/ReportsPage'),
-  },
 ]
+
+const REPORT_ITEMS = [
+  {
+    label: 'PO',
+    title: 'PO Report',
+    to: '/reports/po',
+    icon: ClipboardList,
+  },
+  { label: 'DC', title: 'DC Report', to: '/reports/dc', icon: Truck },
+  { label: 'Stock', title: 'Stock Report', to: '/reports/stock', icon: Package },
+  {
+    label: 'Stock Details',
+    title: 'Stock Details',
+    to: '/reports/stock-details',
+    icon: Warehouse,
+  },
+] as const
 
 export function AppLayout() {
   const { user, logout } = useAuth()
@@ -87,6 +105,8 @@ export function AppLayout() {
   const [searchParams] = useSearchParams()
   const [changePwdOpen, setChangePwdOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [reportsOpen, setReportsOpen] = useState(false)
+  const reportsActive = location.pathname.startsWith('/reports')
   const [globalSearch, setGlobalSearch] = useState(
     () => searchParams.get('q') ?? '',
   )
@@ -303,6 +323,30 @@ export function AppLayout() {
                     <span>{label}</span>
                   </NavLink>
                 ))}
+
+                <p className="flex items-center gap-3 px-3.5 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/70 uppercase">
+                  <BarChart3 className="size-4" />
+                  Reports
+                </p>
+                {REPORT_ITEMS.map(({ label, title, to, icon: Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    title={title}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-3 rounded-xl py-2.5 pr-3.5 pl-10 text-sm font-medium transition-all',
+                        isActive
+                          ? 'bg-brand-gradient text-white shadow-sm'
+                          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                      )
+                    }
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    <span>{label}</span>
+                  </NavLink>
+                ))}
               </nav>
             </div>
 
@@ -357,6 +401,60 @@ export function AppLayout() {
               </Tooltip>
             ))}
 
+            <Popover open={reportsOpen} onOpenChange={setReportsOpen}>
+              <PopoverTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label="Reports"
+                    onMouseEnter={() => {
+                      void import('@/modules/reports/ReportsPage')
+                    }}
+                    onFocus={() => {
+                      void import('@/modules/reports/ReportsPage')
+                    }}
+                    className={cn(
+                      'flex size-10 items-center justify-center rounded-full transition-all duration-200',
+                      reportsActive || reportsOpen
+                        ? 'bg-brand-gradient text-white shadow-md shadow-primary/30 ring-1 ring-white/40'
+                        : 'text-muted-foreground hover:bg-foreground/5 hover:text-foreground',
+                    )}
+                  >
+                    <BarChart3 className="size-[18px]" />
+                  </button>
+                }
+              />
+              <PopoverContent
+                side="right"
+                align="start"
+                sideOffset={12}
+                className="w-56 gap-1 rounded-2xl p-2"
+              >
+                <p className="px-2.5 pt-1.5 pb-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  Reports
+                </p>
+                {REPORT_ITEMS.map(({ label, title, to, icon: Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    title={title}
+                    onClick={() => setReportsOpen(false)}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors',
+                        isActive
+                          ? 'bg-brand-soft text-primary'
+                          : 'text-foreground hover:bg-muted',
+                      )
+                    }
+                  >
+                    <Icon className="size-4 shrink-0 text-primary" />
+                    <span>{label}</span>
+                  </NavLink>
+                ))}
+              </PopoverContent>
+            </Popover>
+
             <div className="my-0.5 h-px w-6 bg-border/70" />
 
             <Tooltip>
@@ -397,7 +495,13 @@ export function AppLayout() {
 
         {/* Scrollable Workspace Canvas */}
         <main className="no-scrollbar min-w-0 flex-1 overflow-y-auto pb-6">
-          <div key={location.pathname} className="page-enter">
+          <div
+            key={location.pathname}
+            className={cn(
+              'page-enter',
+              location.pathname.startsWith('/reports') && 'h-full',
+            )}
+          >
             <Outlet />
           </div>
         </main>

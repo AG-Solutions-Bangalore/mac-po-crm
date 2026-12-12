@@ -1,11 +1,18 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BarChart3,
+  Boxes,
   ClipboardList,
+  Eye,
+  FileDown,
   FileSpreadsheet,
   Loader2,
+  Package,
+  Printer,
   Truck,
+  Warehouse,
 } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -19,16 +26,47 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SearchableSelect } from '@/components/ui/searchable-select'
+import {
+  computeReportTotals,
+  deriveReportColumns,
+  downloadRowsAsExcel,
+  formatReportCellValue,
+} from '@/lib/excel-download'
+import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { getApiErrorMessage } from '@/lib/api-response'
 import { cn } from '@/lib/utils'
 import { useFieldTeamQuery } from '@/modules/dc'
 import { useActiveVendorsQuery } from '@/modules/po'
-import {
-  useDownloadDcReportMutation,
-  useDownloadPoReportMutation,
-} from './hooks/useReports'
+import { reportApi } from './api/reportApi'
+import { useActiveProductsQuery } from './hooks/useReports'
+import { ReportPreviewDialog } from './components/ReportPreviewDialog'
+import { generateReportPdf } from './lib/report-pdf'
+import type { ReportKind, ReportPreviewData } from '@/types/report'
 
-function getDownloadErrorMessage(error: unknown, fallback: string): string {
+type ReportAction = 'view' | 'excel' | 'print' | 'pdf'
+
+const REPORT_META: Record<
+  ReportKind,
+  { title: string; sheetTitle: string; icon: typeof ClipboardList }
+> = {
+  po: { title: 'PO Report', sheetTitle: 'Purchase Order Report', icon: ClipboardList },
+  dc: { title: 'DC Report', sheetTitle: 'Delivery Challan Report', icon: Truck },
+  stock: { title: 'Stock Report', sheetTitle: 'PO Stock Report', icon: Boxes },
+  'stock-details': {
+    title: 'Stock Details',
+    sheetTitle: 'PO Stock Monthwise Report',
+    icon: Warehouse,
+  },
+}
+
+function kindFromPath(pathname: string): ReportKind {
+  if (pathname.startsWith('/reports/dc')) return 'dc'
+  if (pathname.startsWith('/reports/stock-details')) return 'stock-details'
+  if (pathname.startsWith('/reports/stock')) return 'stock'
+  return 'po'
+}
+
+function getReportErrorMessage(error: unknown, fallback: string): string {
   if (
     error instanceof Error &&
     error.message &&
@@ -65,8 +103,8 @@ function ReportCardShell({
   children: ReactNode
 }) {
   return (
-    <Card className="bento-shadow">
-      <CardHeader className="border-b">
+    <Card className="bento-shadow flex h-full flex-col">
+      <CardHeader className="shrink-0 border-b">
         <div className="flex items-start gap-3">
           <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-2xl', tint)}>
             {icon}
@@ -77,7 +115,9 @@ function ReportCardShell({
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4 pt-5">{children}</CardContent>
+      <CardContent className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-5">
+        {children}
+      </CardContent>
     </Card>
   )
 }
@@ -125,20 +165,108 @@ function DateFields({
   )
 }
 
+function ReportActionButtons({
+  pending,
+  onAction,
+}: {
+  pending: ReportAction | null
+  onAction: (action: ReportAction) => void
+}) {
+  const busy = pending !== null
+  return (
+    <div className="flex flex-wrap gap-2 pt-1">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => onAction('view')}
+        disabled={busy}
+        className="h-10 gap-2 rounded-full"
+      >
+        {pending === 'view' ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Eye className="size-4" />
+        )}
+        View
+      </Button>
+      <Button
+        type="button"
+        onClick={() => onAction('excel')}
+        disabled={busy}
+        className="bg-brand-gradient h-10 gap-2 rounded-full px-5 text-white shadow-md shadow-primary/20 hover:opacity-95"
+      >
+        {pending === 'excel' ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <FileSpreadsheet className="size-4" />
+        )}
+        Download Excel
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => onAction('print')}
+        disabled={busy}
+        className="h-10 gap-2 rounded-full"
+      >
+        {pending === 'print' ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Printer className="size-4" />
+        )}
+        Print
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => onAction('pdf')}
+        disabled={busy}
+        className="h-10 gap-2 rounded-full"
+      >
+        {pending === 'pdf' ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <FileDown className="size-4" />
+        )}
+        Download PDF
+      </Button>
+    </div>
+  )
+}
+
 export function ReportsPage() {
+  const { pathname } = useLocation()
+  const kind = kindFromPath(pathname)
+  const meta = REPORT_META[kind]
+
+  // PO filters
   const [poFromDate, setPoFromDate] = useState('')
   const [poToDate, setPoToDate] = useState('')
   const [poVendorId, setPoVendorId] = useState('all')
+  // DC filters
   const [dcFromDate, setDcFromDate] = useState('')
   const [dcToDate, setDcToDate] = useState('')
   const [dcSaleId, setDcSaleId] = useState('all')
+  // Stock-details filters
+  const [sdFromDate, setSdFromDate] = useState('')
+  const [sdToDate, setSdToDate] = useState('')
+  const [sdProductId, setSdProductId] = useState('all')
 
-  const { data: fieldTeam = [], isLoading: fieldTeamLoading } =
-    useFieldTeamQuery()
+  const [pendingAction, setPendingAction] = useState<ReportAction | null>(null)
+  const [previewData, setPreviewData] = useState<ReportPreviewData | null>(null)
+  const [previewCacheKey, setPreviewCacheKey] = useState('')
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [autoPrint, setAutoPrint] = useState(false)
+  // Stock list is loaded inline on the page (GET /po-stock-report).
+  const [stockLoading, setStockLoading] = useState(false)
+  const [stockError, setStockError] = useState('')
+  const stockLoadedRef = useRef(false)
+
+  const { data: fieldTeam = [] } = useFieldTeamQuery()
   const { data: vendors = [], isLoading: vendorsLoading } =
     useActiveVendorsQuery()
-  const poReportMutation = useDownloadPoReportMutation()
-  const dcReportMutation = useDownloadDcReportMutation()
+  const { data: products = [], isLoading: productsLoading } =
+    useActiveProductsQuery(kind === 'stock-details')
 
   const vendorOptions = useMemo(
     () => [
@@ -164,143 +292,451 @@ export function ReportsPage() {
     [fieldTeam],
   )
 
-  const handleDownloadPo = async () => {
-    if (!validateDates(poFromDate, poToDate)) return
-    try {
-      const result = await poReportMutation.mutateAsync({
-        from_date: poFromDate,
-        to_date: poToDate,
-        ...(poVendorId && poVendorId !== 'all'
-          ? { vendor_id: poVendorId }
-          : {}),
-      })
-      toast.success(
-        `PO report downloaded (${result.fileName}) — ${result.rowCount} record${result.rowCount === 1 ? '' : 's'}.`,
-      )
-    } catch (error: unknown) {
-      toast.error(
-        getDownloadErrorMessage(error, 'Failed to download PO report.'),
-      )
+  const productOptions = useMemo(
+    () => [
+      { value: 'all', label: 'All Products' },
+      ...products.map((product) => ({
+        value: product.id,
+        label: product.product_name,
+      })),
+    ],
+    [products],
+  )
+
+  const cacheKeyFor = (reportKind: ReportKind): string => {
+    switch (reportKind) {
+      case 'po':
+        return JSON.stringify({ k: reportKind, poFromDate, poToDate, poVendorId })
+      case 'dc':
+        return JSON.stringify({ k: reportKind, dcFromDate, dcToDate, dcSaleId })
+      case 'stock':
+        return JSON.stringify({ k: reportKind })
+      case 'stock-details':
+        return JSON.stringify({ k: reportKind, sdFromDate, sdToDate, sdProductId })
     }
   }
 
-  const handleDownloadDc = async () => {
-    if (!validateDates(dcFromDate, dcToDate)) return
-    try {
-      const result = await dcReportMutation.mutateAsync({
-        from_date: dcFromDate,
-        to_date: dcToDate,
-        ...(dcSaleId && dcSaleId !== 'all' ? { sale_id: dcSaleId } : {}),
+  const fetchRowsFor = async (
+    reportKind: ReportKind,
+  ): Promise<Record<string, unknown>[]> => {
+    switch (reportKind) {
+      case 'po':
+        return reportApi.fetchPoReportRows({
+          from_date: poFromDate,
+          to_date: poToDate,
+          ...(poVendorId && poVendorId !== 'all' ? { vendor_id: poVendorId } : {}),
+        })
+      case 'dc':
+        return reportApi.fetchDcReportRows({
+          from_date: dcFromDate,
+          to_date: dcToDate,
+          ...(dcSaleId && dcSaleId !== 'all' ? { sale_id: dcSaleId } : {}),
+        })
+      case 'stock':
+        return reportApi.fetchStockReportRows()
+      case 'stock-details':
+        return reportApi.fetchStockDetailsReportRows({
+          from_date: sdFromDate,
+          to_date: sdToDate,
+          ...(sdProductId && sdProductId !== 'all'
+            ? { product_id: sdProductId }
+            : {}),
+        })
+    }
+  }
+
+  const subtitleFor = (reportKind: ReportKind): string => {
+    switch (reportKind) {
+      case 'po':
+      case 'dc':
+        return `From ${formatDateDDMMYYYY(
+          reportKind === 'po' ? poFromDate : dcFromDate,
+        )}  To  ${formatDateDDMMYYYY(reportKind === 'po' ? poToDate : dcToDate)}`
+      case 'stock':
+        return 'Current stock balance'
+      case 'stock-details': {
+        const product = products.find((p) => p.id === sdProductId)
+        return `From ${formatDateDDMMYYYY(sdFromDate)}  To  ${formatDateDDMMYYYY(sdToDate)}${
+          product ? `  ·  ${product.product_name}` : ''
+        }`
+      }
+    }
+  }
+
+  const fileNameBaseFor = (reportKind: ReportKind): string => {
+    switch (reportKind) {
+      case 'po':
+        return `PO-Report-${poFromDate}_to_${poToDate}`
+      case 'dc':
+        return `DC-Report-${dcFromDate}_to_${dcToDate}`
+      case 'stock':
+        return `PO-Stock-Report-${new Date().toISOString().slice(0, 10)}`
+      case 'stock-details':
+        return `Stock-Details-Monthwise-${sdFromDate}_to_${sdToDate}`
+    }
+  }
+
+  const validateFor = (reportKind: ReportKind): boolean => {
+    if (reportKind === 'po') return validateDates(poFromDate, poToDate)
+    if (reportKind === 'dc') return validateDates(dcFromDate, dcToDate)
+    if (reportKind === 'stock-details')
+      return validateDates(sdFromDate, sdToDate)
+    return true
+  }
+
+  /** Fetches rows once per filter set and caches them for all 4 actions. */
+  const ensureData = async (
+    reportKind: ReportKind,
+  ): Promise<ReportPreviewData> => {
+    const key = cacheKeyFor(reportKind)
+    if (previewData && previewData.kind === reportKind && previewCacheKey === key) {
+      return previewData
+    }
+    const rows = await fetchRowsFor(reportKind)
+    const data: ReportPreviewData = {
+      kind: reportKind,
+      title: REPORT_META[reportKind].title,
+      sheetTitle: REPORT_META[reportKind].sheetTitle,
+      subtitle: subtitleFor(reportKind),
+      fileNameBase: fileNameBaseFor(reportKind),
+      columns: deriveReportColumns(rows),
+      rows,
+    }
+    setPreviewData(data)
+    setPreviewCacheKey(key)
+    return data
+  }
+
+  /** Stock has no filters, so its list is fetched and shown inline. */
+  const loadStock = () => {
+    stockLoadedRef.current = true
+    setStockLoading(true)
+    setStockError('')
+    ensureData('stock')
+      .catch((error: unknown) => {
+        stockLoadedRef.current = false
+        setStockError(
+          getReportErrorMessage(error, 'Failed to load stock report.'),
+        )
       })
-      toast.success(
-        `DC report downloaded (${result.fileName}) — ${result.rowCount} record${result.rowCount === 1 ? '' : 's'}.`,
-      )
+      .finally(() => setStockLoading(false))
+  }
+
+  useEffect(() => {
+    if (kind === 'stock' && !stockLoadedRef.current) {
+      loadStock()
+    }
+    // Runs once when entering the Stock report; buttons reuse the cache.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind])
+
+  const stockRows =
+    previewData?.kind === 'stock' ? previewData.rows : []
+  const stockColumns =
+    previewData?.kind === 'stock' ? previewData.columns : []
+  const stockTotals = computeReportTotals(
+    stockRows,
+    stockColumns.map((c) => c.key),
+  )
+  const stockFirstTotalIdx = stockColumns.findIndex(
+    (c) => stockTotals[c.key] !== undefined,
+  )
+
+  const handleAction = async (action: ReportAction) => {
+    if (pendingAction) return
+    if (!validateFor(kind)) return
+
+    setPendingAction(action)
+    try {
+      const data = await ensureData(kind)
+
+      if (action === 'view') {
+        setPreviewOpen(true)
+      } else if (action === 'print') {
+        if (data.rows.length === 0) {
+          toast.error(`No ${meta.title} records found to print.`)
+          return
+        }
+        setAutoPrint(true)
+        setPreviewOpen(true)
+      } else if (action === 'excel') {
+        if (data.rows.length === 0) {
+          toast.error(
+            kind === 'stock'
+              ? 'No stock records found.'
+              : 'No records found for the selected dates.',
+          )
+          return
+        }
+        const result = await downloadRowsAsExcel({
+          fileNameBase: data.fileNameBase,
+          sheetName: data.sheetTitle,
+          rows: data.rows,
+          columns: data.columns.map((c) => ({ header: c.header, key: c.key })),
+          title: data.sheetTitle,
+          subtitle: data.subtitle,
+        })
+        toast.success(
+          `${data.title} downloaded (${result.fileName}) — ${result.rowCount} record${result.rowCount === 1 ? '' : 's'}.`,
+        )
+      } else if (action === 'pdf') {
+        if (data.rows.length === 0) {
+          toast.error(
+            kind === 'stock'
+              ? 'No stock records found.'
+              : 'No records found for the selected dates.',
+          )
+          return
+        }
+        await generateReportPdf(data)
+        toast.success(`${data.title} PDF downloaded.`)
+      }
     } catch (error: unknown) {
       toast.error(
-        getDownloadErrorMessage(error, 'Failed to download DC report.'),
+        getReportErrorMessage(error, `Failed to load ${meta.title}.`),
       )
+    } finally {
+      setPendingAction(null)
     }
   }
 
   return (
-    <div className="space-y-5">
+    <div className="flex h-full flex-col gap-5">
       <PageHeader
         title="Reports"
-        subtitle="Download purchase order and delivery challan reports in Excel."
+        subtitle="View, download, print purchase order, delivery challan and stock reports."
       />
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <ReportCardShell
-          icon={<ClipboardList className="size-5" />}
-          tint="bg-brand-soft text-primary"
-          title="PO Report"
-          description="Purchase orders between the selected dates, downloaded as Excel. Vendor is optional."
-        >
-          <DateFields
-            idPrefix="po-report"
-            fromDate={poFromDate}
-            toDate={poToDate}
-            onFromChange={setPoFromDate}
-            onToChange={setPoToDate}
-          />
-          <div className="space-y-1.5">
-            <Label>Vendor</Label>
-            <SearchableSelect
-              items={vendorOptions}
-              value={poVendorId}
-              onValueChange={(val) => setPoVendorId(val ?? 'all')}
-              placeholder={
-                vendorsLoading ? 'Loading vendors...' : 'All Vendors'
-              }
-              searchPlaceholder="Search vendors..."
-              emptyText="No vendors found"
-              disabled={vendorsLoading}
-            />
-          </div>
-          <Button
-            type="button"
-            onClick={() => void handleDownloadPo()}
-            disabled={poReportMutation.isPending}
-            className="bg-brand-gradient h-10 w-full gap-2 rounded-full text-white shadow-md shadow-primary/20 hover:opacity-95 sm:w-auto sm:px-6"
+      <div className="min-h-0 flex-1">
+        {kind === 'po' && (
+          <ReportCardShell
+            icon={<ClipboardList className="size-5" />}
+            tint="bg-brand-soft text-primary"
+            title="PO Report"
+            description="Purchase orders between the selected dates. Vendor is optional."
           >
-            {poReportMutation.isPending ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <FileSpreadsheet className="size-4" />
-            )}
-            {poReportMutation.isPending ? 'Downloading...' : 'Download Excel'}
-          </Button>
-        </ReportCardShell>
+            <DateFields
+              idPrefix="po-report"
+              fromDate={poFromDate}
+              toDate={poToDate}
+              onFromChange={setPoFromDate}
+              onToChange={setPoToDate}
+            />
+            <div className="space-y-1.5">
+              <Label>Vendor</Label>
+              <SearchableSelect
+                items={vendorOptions}
+                value={poVendorId}
+                onValueChange={(val) => setPoVendorId(val ?? 'all')}
+                placeholder={vendorsLoading ? 'Loading vendors...' : 'All Vendors'}
+                searchPlaceholder="Search vendors..."
+                emptyText="No vendors found"
+                disabled={vendorsLoading}
+              />
+            </div>
+            <ReportActionButtons
+              pending={pendingAction}
+              onAction={(a) => void handleAction(a)}
+            />
+          </ReportCardShell>
+        )}
 
-        <ReportCardShell
-          icon={<Truck className="size-5" />}
-          tint="bg-status-ongoing-bg text-status-ongoing"
-          title="DC Report"
-          description="Delivery challans between the selected dates, downloaded as Excel."
-        >
-          <DateFields
-            idPrefix="dc-report"
-            fromDate={dcFromDate}
-            toDate={dcToDate}
-            onFromChange={setDcFromDate}
-            onToChange={setDcToDate}
-          />
-          <div className="space-y-1.5">
-            <Label>Field Team</Label>
-            <SearchableSelect
-              items={fieldTeamOptions}
-              value={dcSaleId}
-              onValueChange={(val) => setDcSaleId(val ?? 'all')}
-              placeholder={
-                fieldTeamLoading ? 'Loading field team...' : 'All Field Team'
-              }
-              searchPlaceholder="Search field team..."
-              emptyText="No field team members found"
-              disabled={fieldTeamLoading}
-            />
-          </div>
-          <Button
-            type="button"
-            onClick={() => void handleDownloadDc()}
-            disabled={dcReportMutation.isPending}
-            className="bg-brand-gradient h-10 w-full gap-2 rounded-full text-white shadow-md shadow-primary/20 hover:opacity-95 sm:w-auto sm:px-6"
+        {kind === 'dc' && (
+          <ReportCardShell
+            icon={<Truck className="size-5" />}
+            tint="bg-status-ongoing-bg text-status-ongoing"
+            title="DC Report"
+            description="Delivery challans between the selected dates. Field Team is optional."
           >
-            {dcReportMutation.isPending ? (
-              <Loader2 className="size-4 animate-spin" />
+            <DateFields
+              idPrefix="dc-report"
+              fromDate={dcFromDate}
+              toDate={dcToDate}
+              onFromChange={setDcFromDate}
+              onToChange={setDcToDate}
+            />
+            <div className="space-y-1.5">
+              <Label>Field Team</Label>
+              <SearchableSelect
+                items={fieldTeamOptions}
+                value={dcSaleId}
+                onValueChange={(val) => setDcSaleId(val ?? 'all')}
+                placeholder="All Field Team"
+                searchPlaceholder="Search field team..."
+                emptyText="No field team members found"
+              />
+            </div>
+            <ReportActionButtons
+              pending={pendingAction}
+              onAction={(a) => void handleAction(a)}
+            />
+          </ReportCardShell>
+        )}
+
+        {kind === 'stock' && (
+          <ReportCardShell
+            icon={<Package className="size-5" />}
+            tint="bg-status-approved-bg text-status-approved"
+            title="Stock Report"
+            description="Current PO stock balance for every product — ordered, sold and available quantity."
+          >
+          
+
+            {stockLoading ? (
+              <div className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-10 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin text-primary" />
+                Loading stock...
+              </div>
+            ) : stockError ? (
+              <div className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-5 text-center">
+                <p className="text-sm text-destructive">{stockError}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={loadStock}
+                  className="h-9 rounded-full"
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : stockRows.length === 0 ? (
+              <p className="rounded-xl border border-border px-4 py-10 text-center text-sm text-muted-foreground">
+                No stock records found.
+              </p>
             ) : (
-              <FileSpreadsheet className="size-4" />
+              <div className="max-h-[55dvh] overflow-auto rounded-xl border border-border">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-muted">
+                    <tr className="border-b border-border text-muted-foreground">
+                      <th className="px-4 py-3 text-center text-[11px] font-semibold tracking-wider uppercase">
+                        Sl No
+                      </th>
+                      {stockColumns.map((col) => (
+                        <th
+                          key={col.key}
+                          className={cn(
+                            'px-4 py-3 text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase',
+                            col.align === 'center' && 'text-center',
+                            col.align === 'right' && 'text-right',
+                          )}
+                        >
+                          {col.header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {stockRows.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/40"
+                      >
+                        <td className="px-4 py-3 text-center tabular-nums text-muted-foreground">
+                          {idx + 1}
+                        </td>
+                        {stockColumns.map((col) => (
+                          <td
+                            key={col.key}
+                            className={cn(
+                              'px-4 py-3 whitespace-nowrap',
+                              col.key === 'product_name' &&
+                                'font-medium text-foreground',
+                              col.align === 'center' && 'text-center',
+                              col.align === 'right' &&
+                                'text-right tabular-nums',
+                            )}
+                          >
+                            {formatReportCellValue(col.key, row[col.key])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                  {stockFirstTotalIdx >= 0 ? (
+                    <tfoot>
+                      <tr className="border-t border-border bg-muted/55 font-semibold">
+                        <td
+                          className="px-4 py-3 text-right"
+                          colSpan={stockFirstTotalIdx + 1}
+                        >
+                          TOTAL
+                        </td>
+                        {stockColumns.slice(stockFirstTotalIdx).map((col) => (
+                          <td
+                            key={col.key}
+                            className="px-4 py-3 text-right tabular-nums"
+                          >
+                            {stockTotals[col.key] !== undefined
+                              ? stockTotals[col.key]
+                              : ''}
+                          </td>
+                        ))}
+                      </tr>
+                    </tfoot>
+                  ) : null}
+                </table>
+              </div>
             )}
-            {dcReportMutation.isPending ? 'Downloading...' : 'Download Excel'}
-          </Button>
-        </ReportCardShell>
+
+            <ReportActionButtons
+              pending={
+                pendingAction ?? (stockLoading ? 'view' : null)
+              }
+              onAction={(a) => void handleAction(a)}
+            />
+          </ReportCardShell>
+        )}
+
+        {kind === 'stock-details' && (
+          <ReportCardShell
+            icon={<Warehouse className="size-5" />}
+            tint="bg-status-completed-bg text-status-completed"
+            title="Stock Details"
+            description="Monthwise stock movement between the selected dates — opening balance, purchases, sales and closing balance. Product is optional."
+          >
+            <DateFields
+              idPrefix="stock-details-report"
+              fromDate={sdFromDate}
+              toDate={sdToDate}
+              onFromChange={setSdFromDate}
+              onToChange={setSdToDate}
+            />
+            <div className="space-y-1.5">
+              <Label>Product</Label>
+              <SearchableSelect
+                items={productOptions}
+                value={sdProductId}
+                onValueChange={(val) => setSdProductId(val ?? 'all')}
+                placeholder={productsLoading ? 'Loading products...' : 'All Products'}
+                searchPlaceholder="Search products..."
+                emptyText="No products found"
+                disabled={productsLoading}
+              />
+            </div>
+            <ReportActionButtons
+              pending={pendingAction}
+              onAction={(a) => void handleAction(a)}
+            />
+          </ReportCardShell>
+        )}
       </div>
 
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <BarChart3 className="size-3.5" />
-        From Date and To Date are required for both reports. PO report can be
-        limited to a single vendor, and DC report to a single field team
-        member — or left as All.
+        From Date and To Date are required for PO, DC and Stock Details
+        reports. Stock always shows the current balance.
       </p>
+
+      <ReportPreviewDialog
+        data={previewData}
+        open={previewOpen}
+        autoPrint={autoPrint}
+        onAutoPrintHandled={() => setAutoPrint(false)}
+        onOpenChange={(open) => {
+          setPreviewOpen(open)
+          if (!open) setAutoPrint(false)
+        }}
+      />
     </div>
   )
 }
