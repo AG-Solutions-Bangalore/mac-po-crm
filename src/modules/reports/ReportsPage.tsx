@@ -122,25 +122,30 @@ function ReportCardShell({
   tint,
   title,
   description,
+  actions,
   children,
 }: {
   icon: ReactNode
   tint: string
   title: string
   description: string
+  actions?: ReactNode
   children: ReactNode
 }) {
   return (
     <Card className="bento-shadow flex flex-col">
       <CardHeader className="shrink-0 border-b">
-        <div className="flex items-start gap-3">
-          <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-2xl', tint)}>
-            {icon}
-          </span>
-          <div>
-            <CardTitle className="text-base font-semibold">{title}</CardTitle>
-            <CardDescription>{description}</CardDescription>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-2xl', tint)}>
+              {icon}
+            </span>
+            <div className="min-w-0">
+              <CardTitle className="text-base font-semibold">{title}</CardTitle>
+              <CardDescription>{description}</CardDescription>
+            </div>
           </div>
+          {actions ? <div className="shrink-0">{actions}</div> : null}
         </div>
       </CardHeader>
       <CardContent className="min-h-0 flex-1 space-y-4 overflow-y-auto pt-5">
@@ -331,6 +336,8 @@ export function ReportsPage() {
   const [sdFromDate, setSdFromDate] = useState(getMonthStartISO)
   const [sdToDate, setSdToDate] = useState(getTodayISO)
   const [sdProductId, setSdProductId] = useState('all')
+  // Stock product filter (client-side; /po-stock-report takes no params)
+  const [stockProductId, setStockProductId] = useState('all')
 
   const [pendingAction, setPendingAction] = useState<{
     kind: ReportKind
@@ -359,7 +366,7 @@ export function ReportsPage() {
   const { data: vendors = [], isLoading: vendorsLoading } =
     useActiveVendorsQuery()
   const { data: products = [], isLoading: productsLoading } =
-    useActiveProductsQuery(kind === 'stock-details')
+    useActiveProductsQuery()
 
   const vendorOptions = useMemo(
     () => [
@@ -403,7 +410,7 @@ export function ReportsPage() {
       case 'dc':
         return JSON.stringify({ k: reportKind, dcFromDate, dcToDate, dcSaleId })
       case 'stock':
-        return JSON.stringify({ k: reportKind })
+        return JSON.stringify({ k: reportKind, stockProductId })
       case 'stock-details':
         return JSON.stringify({ k: reportKind, sdFromDate, sdToDate, sdProductId })
     }
@@ -425,8 +432,14 @@ export function ReportsPage() {
           to_date: dcToDate,
           ...(dcSaleId && dcSaleId !== 'all' ? { sale_id: dcSaleId } : {}),
         })
-      case 'stock':
-        return reportApi.fetchStockReportRows()
+      case 'stock': {
+        const allRows = await reportApi.fetchStockReportRows()
+        return stockProductId === 'all'
+          ? allRows
+          : allRows.filter(
+              (row) => String(row.product_id) === stockProductId,
+            )
+      }
       case 'stock-details':
         return reportApi.fetchStockDetailsReportRows({
           from_date: sdFromDate,
@@ -445,8 +458,12 @@ export function ReportsPage() {
         return `From ${formatDateDDMMYYYY(
           reportKind === 'po' ? poFromDate : dcFromDate,
         )}  To  ${formatDateDDMMYYYY(reportKind === 'po' ? poToDate : dcToDate)}`
-      case 'stock':
-        return 'Current stock balance'
+      case 'stock': {
+        const product = products.find((p) => p.id === stockProductId)
+        return product
+          ? `Current stock balance  ·  ${product.product_name}`
+          : 'Current stock balance'
+      }
       case 'stock-details': {
         const product = products.find((p) => p.id === sdProductId)
         return `From ${formatDateDDMMYYYY(sdFromDate)}  To  ${formatDateDDMMYYYY(sdToDate)}${
@@ -523,6 +540,16 @@ export function ReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind])
 
+  // Stock product filter: reload (client-filtered) when it changes.
+  const stockFilterRef = useRef('all')
+  useEffect(() => {
+    if (kind !== 'stock') return
+    if (stockFilterRef.current === stockProductId) return
+    stockFilterRef.current = stockProductId
+    loadStock()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stockProductId, kind])
+
   // Default view: auto-load the current report on mount (default dates
   // are already filled). Stock is handled by loadStock above.
   useEffect(() => {
@@ -556,10 +583,21 @@ export function ReportsPage() {
   const stockColumns = (
     previewData?.kind === 'stock' ? previewData.columns : []
   ).filter((c) => c.key !== 'product_id')
-  const stockTotals = computeReportTotals(
-    stockRows,
-    stockColumns.map((c) => c.key),
-  )
+  const stockTotals: Record<string, number> = {
+    ...computeReportTotals(
+      stockRows,
+      stockColumns.map((c) => c.key),
+    ),
+    // Balance total is meaningful for stock (total units in hand).
+    ...(stockColumns.some((c) => c.key === 'balance')
+      ? {
+          balance: stockRows.reduce(
+            (acc, row) => acc + (Number(row.balance) || 0),
+            0,
+          ),
+        }
+      : {}),
+  }
   const stockFirstTotalIdx = stockColumns.findIndex(
     (c) => stockTotals[c.key] !== undefined,
   )
@@ -574,11 +612,21 @@ export function ReportsPage() {
     previewData?.kind === 'stock'
       ? previewData.columns.filter((c) => c.key !== 'product_id')
       : (previewData?.columns ?? [])
-  const previewTotals = previewData
-    ? computeReportTotals(
-        previewData.rows,
-        previewColumns.map((c) => c.key),
-      )
+  const previewTotals: Record<string, number> = previewData
+    ? {
+        ...computeReportTotals(
+          previewData.rows,
+          previewColumns.map((c) => c.key),
+        ),
+        ...(previewColumns.some((c) => c.key === 'balance')
+          ? {
+              balance: previewData.rows.reduce(
+                (acc, row) => acc + (Number(row.balance) || 0),
+                0,
+              ),
+            }
+          : {}),
+      }
     : {}
   const previewFirstTotalIdx = previewColumns.findIndex(
     (c) => previewTotals[c.key] !== undefined,
@@ -616,7 +664,8 @@ export function ReportsPage() {
     if (!validateFor(reportKind)) return
 
     const meta = REPORT_META[reportKind]
-    if (action === 'view') setListLoading(true)
+    // Stock list is already inline on the page — no bottom preview/skeleton.
+    if (action === 'view' && reportKind !== 'stock') setListLoading(true)
     setPendingAction({ kind: reportKind, action })
     try {
       const data = await ensureData(reportKind)
@@ -685,6 +734,12 @@ export function ReportsPage() {
             tint="bg-brand-soft text-primary"
             title="PO Report"
             description="Purchase orders between the selected dates. Vendor is optional."
+            actions={
+              <ReportActionButtons
+                pending={pendingFor('po')}
+                onAction={(a) => void handleAction('po', a)}
+              />
+            }
           >
             <div className="grid grid-cols-3 items-start gap-2.5 sm:gap-4">
               <DateFields
@@ -707,10 +762,6 @@ export function ReportsPage() {
                 />
               </div>
             </div>
-            <ReportActionButtons
-              pending={pendingFor('po')}
-              onAction={(a) => void handleAction('po', a)}
-            />
           </ReportCardShell>
         )}
 
@@ -720,6 +771,12 @@ export function ReportsPage() {
             tint="bg-status-ongoing-bg text-status-ongoing"
             title="DC Report"
             description="Delivery challans between the selected dates. Field Team is optional."
+            actions={
+              <ReportActionButtons
+                pending={pendingFor('dc')}
+                onAction={(a) => void handleAction('dc', a)}
+              />
+            }
           >
             <div className="grid grid-cols-3 items-start gap-2.5 sm:gap-4">
               <DateFields
@@ -741,10 +798,6 @@ export function ReportsPage() {
                 />
               </div>
             </div>
-            <ReportActionButtons
-              pending={pendingFor('dc')}
-              onAction={(a) => void handleAction('dc', a)}
-            />
           </ReportCardShell>
         )}
 
@@ -754,8 +807,25 @@ export function ReportsPage() {
             tint="bg-status-approved-bg text-status-approved"
             title="Stock Report"
             description="Current PO stock balance for every product — ordered, sold and available quantity."
+            actions={
+              <ReportActionButtons
+                pending={pendingFor('stock') ?? (stockLoading ? 'view' : null)}
+                onAction={(a) => void handleAction('stock', a)}
+              />
+            }
           >
-          
+            <div className="max-w-sm space-y-1.5">
+              <Label>Product</Label>
+              <SearchableSelect
+                items={productOptions}
+                value={stockProductId}
+                onValueChange={(val) => setStockProductId(val ?? 'all')}
+                placeholder={productsLoading ? 'Loading products...' : 'All Products'}
+                searchPlaceholder="Search products..."
+                emptyText="No products found"
+                disabled={productsLoading}
+              />
+            </div>
 
             {stockLoading ? (
               <ReportListSkeleton rows={4} />
@@ -776,7 +846,19 @@ export function ReportsPage() {
                 No stock records found.
               </p>
             ) : (
-              <div className="max-h-[55dvh] overflow-auto rounded-xl border border-border">
+              <div
+                ref={printRef}
+                className="max-h-[55dvh] overflow-auto rounded-xl border border-border print:max-h-none print:overflow-visible print:rounded-none print:border-none"
+              >
+                <div className="hidden border-b border-slate-200 pb-3 print:mb-3 print:block">
+                  <h2 className="text-base font-bold tracking-tight text-slate-900">
+                    PO STOCK REPORT
+                  </h2>
+                  <p className="text-xs text-slate-600">
+                    {previewData?.subtitle ?? 'Current stock balance'} ·
+                    Generated on {generatedOn}
+                  </p>
+                </div>
                 <table className="w-full border-collapse text-left text-sm">
                   <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-muted">
                     <tr className="border-b border-border text-muted-foreground">
@@ -850,10 +932,6 @@ export function ReportsPage() {
               </div>
             )}
 
-            <ReportActionButtons
-              pending={pendingFor('stock') ?? (stockLoading ? 'view' : null)}
-              onAction={(a) => void handleAction('stock', a)}
-            />
           </ReportCardShell>
         )}
 
@@ -863,6 +941,12 @@ export function ReportsPage() {
             tint="bg-status-completed-bg text-status-completed"
             title="Stock Details"
             description="Monthwise stock movement between the selected dates — opening balance, purchases, sales and closing balance. Product is optional."
+            actions={
+              <ReportActionButtons
+                pending={pendingFor('stock-details')}
+                onAction={(a) => void handleAction('stock-details', a)}
+              />
+            }
           >
             <div className="grid grid-cols-3 items-start gap-2.5 sm:gap-4">
               <DateFields
@@ -885,10 +969,6 @@ export function ReportsPage() {
                 />
               </div>
             </div>
-            <ReportActionButtons
-              pending={pendingFor('stock-details')}
-              onAction={(a) => void handleAction('stock-details', a)}
-            />
           </ReportCardShell>
         )}
       </div>
@@ -904,7 +984,7 @@ export function ReportsPage() {
           <div className="h-4 w-56 max-w-full animate-pulse rounded bg-muted" />
           <ReportListSkeleton rows={5} />
         </section>
-      ) : showPreview && previewData ? (
+      ) : showPreview && previewData && kind !== 'stock' ? (
         <section ref={previewSectionRef} className="scroll-mt-2 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
