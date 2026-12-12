@@ -77,9 +77,31 @@ function getReportErrorMessage(error: unknown, fallback: string): string {
   return getApiErrorMessage(error, fallback)
 }
 
+function toLocalISODate(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function getTodayISO(): string {
+  return toLocalISODate(new Date())
+}
+
+/** First day of the current month — default From Date for reports. */
+function getMonthStartISO(): string {
+  const now = new Date()
+  return toLocalISODate(new Date(now.getFullYear(), now.getMonth(), 1))
+}
+
 function validateDates(fromDate: string, toDate: string): boolean {
   if (!fromDate || !toDate) {
     toast.error('Please select both From Date and To Date.')
+    return false
+  }
+  const today = getTodayISO()
+  if (fromDate > today || toDate > today) {
+    toast.error('Future dates are not allowed. Please select up to today.')
     return false
   }
   if (toDate < fromDate) {
@@ -148,6 +170,7 @@ function DateFields({
           id={`${idPrefix}-from-date`}
           type="date"
           value={fromDate}
+          max={getTodayISO()}
           onChange={(e) => onFromChange(e.target.value)}
           required
         />
@@ -160,6 +183,7 @@ function DateFields({
           id={`${idPrefix}-to-date`}
           type="date"
           value={toDate}
+          max={getTodayISO()}
           onChange={(e) => onToChange(e.target.value)}
           required
         />
@@ -241,17 +265,17 @@ export function ReportsPage() {
   const { pathname } = useLocation()
   const kind = kindFromPath(pathname)
 
-  // PO filters
-  const [poFromDate, setPoFromDate] = useState('')
-  const [poToDate, setPoToDate] = useState('')
+  // PO filters — default: current month start → today (user can change)
+  const [poFromDate, setPoFromDate] = useState(getMonthStartISO)
+  const [poToDate, setPoToDate] = useState(getTodayISO)
   const [poVendorId, setPoVendorId] = useState('all')
   // DC filters
-  const [dcFromDate, setDcFromDate] = useState('')
-  const [dcToDate, setDcToDate] = useState('')
+  const [dcFromDate, setDcFromDate] = useState(getMonthStartISO)
+  const [dcToDate, setDcToDate] = useState(getTodayISO)
   const [dcSaleId, setDcSaleId] = useState('all')
   // Stock-details filters
-  const [sdFromDate, setSdFromDate] = useState('')
-  const [sdToDate, setSdToDate] = useState('')
+  const [sdFromDate, setSdFromDate] = useState(getMonthStartISO)
+  const [sdToDate, setSdToDate] = useState(getTodayISO)
   const [sdProductId, setSdProductId] = useState('all')
 
   const [pendingAction, setPendingAction] = useState<{
