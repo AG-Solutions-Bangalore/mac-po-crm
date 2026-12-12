@@ -42,6 +42,7 @@ import {
   getApiMessage,
   isApiSuccess,
 } from '@/lib/api-response'
+import { getTodayISODate, isFutureDate, isValidISODate, isWholeNumberQty } from '@/lib/validation'
 import { useProjectSummaryQuery } from '@/modules/projects'
 import type { ProjectSubItem } from '@/types/project'
 import type { PoRecord, PoStatus } from '@/types/po'
@@ -228,6 +229,17 @@ function PoFormInner({
 
     if (!poDate.trim()) {
       toast.error('PO date is required.')
+      document.getElementById('po_date')?.focus()
+      return
+    }
+    if (!isValidISODate(poDate)) {
+      toast.error('Enter a valid PO date.')
+      document.getElementById('po_date')?.focus()
+      return
+    }
+    if (isFutureDate(poDate)) {
+      toast.error('PO date cannot be in the future.')
+      document.getElementById('po_date')?.focus()
       return
     }
     if (!vendorId) {
@@ -244,11 +256,34 @@ function PoFormInner({
       toast.error('At least one product item is required.')
       return
     }
+    if (!subs.some((row) => row.po_sub_isOrder)) {
+      toast.error('Select at least one item to order.')
+      return
+    }
 
     for (const row of subs) {
       const orderQty = Number(row.po_sub_order_qnty)
-      if (row.po_sub_isOrder && (!Number.isFinite(orderQty) || orderQty <= 0)) {
-        toast.error(`Enter a valid order quantity for ${row.product_name}.`)
+      if (
+        row.po_sub_isOrder &&
+        (!Number.isFinite(orderQty) ||
+          orderQty <= 0 ||
+          !isWholeNumberQty(row.po_sub_order_qnty))
+      ) {
+        toast.error(
+          `Enter a valid order quantity (whole number > 0) for ${row.product_name}.`,
+        )
+        return
+      }
+      const summaryQty = Number(row.po_sub_qnty)
+      if (
+        row.po_sub_isOrder &&
+        Number.isFinite(summaryQty) &&
+        summaryQty > 0 &&
+        orderQty > summaryQty
+      ) {
+        toast.error(
+          `Order quantity for ${row.product_name} cannot exceed summary quantity (${summaryQty}).`,
+        )
         return
       }
     }
@@ -335,6 +370,7 @@ function PoFormInner({
                 id="po_date"
                 type="date"
                 value={poDate}
+                max={getTodayISODate()}
                 onChange={(e) => setPoDate(e.target.value)}
                 required
               />
@@ -387,6 +423,7 @@ function PoFormInner({
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="Enter any purchase order remarks or delivery instructions"
+                maxLength={500}
                 rows={2}
               />
             </div>
@@ -460,6 +497,8 @@ function PoFormInner({
                         <TableCell>
                           <Input
                             type="number"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
                             min={0}
                             step="1"
                             value={row.po_sub_order_qnty}

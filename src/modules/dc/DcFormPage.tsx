@@ -42,6 +42,7 @@ import {
   getApiMessage,
   isApiSuccess,
 } from '@/lib/api-response'
+import { getTodayISODate, isFutureDate, isValidISODate, isWholeNumberQty } from '@/lib/validation'
 import { useProjectSummaryQuery } from '@/modules/projects'
 import type { DcRecord, DcStatus } from '@/types/dc'
 import { normalizeDcStatus } from './api/dcApi'
@@ -205,6 +206,17 @@ function DcFormInner({
 
     if (!dcDate.trim()) {
       toast.error('DC date is required.')
+      document.getElementById('dc_date')?.focus()
+      return
+    }
+    if (!isValidISODate(dcDate)) {
+      toast.error('Enter a valid DC date.')
+      document.getElementById('dc_date')?.focus()
+      return
+    }
+    if (isFutureDate(dcDate)) {
+      toast.error('DC date cannot be in the future.')
+      document.getElementById('dc_date')?.focus()
       return
     }
     if (!salesId) {
@@ -232,9 +244,9 @@ function DcFormInner({
       seenProductIds.add(row.dc_sub_product_id)
 
       const qty = Number(row.dc_sub_qnty)
-      if (!Number.isFinite(qty) || qty <= 0) {
+      if (!Number.isFinite(qty) || qty <= 0 || !isWholeNumberQty(row.dc_sub_qnty)) {
         toast.error(
-          `Enter a valid quantity (> 0) for ${stock?.name ?? 'selected product'}.`,
+          `Enter a valid quantity (whole number > 0) for ${stock?.name ?? 'selected product'}.`,
         )
         return
       }
@@ -322,6 +334,7 @@ function DcFormInner({
                 id="dc_date"
                 type="date"
                 value={dcDate}
+                max={getTodayISODate()}
                 onChange={(e) => setDcDate(e.target.value)}
                 required
               />
@@ -373,6 +386,7 @@ function DcFormInner({
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}
                 placeholder="Enter delivery challan remarks or dispatch notes"
+                maxLength={500}
                 rows={2}
               />
             </div>
@@ -476,6 +490,8 @@ function DcFormInner({
                           <TableCell>
                             <Input
                               type="number"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
                               min={1}
                               max={balance}
                               step="1"

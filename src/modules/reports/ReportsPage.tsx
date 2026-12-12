@@ -33,6 +33,7 @@ import {
   formatReportCellValue,
 } from '@/lib/excel-download'
 import { formatDateDDMMYYYY } from '@/lib/date-format'
+import { isValidISODate } from '@/lib/validation'
 import { getApiErrorMessage } from '@/lib/api-response'
 import { cn } from '@/lib/utils'
 import { useFieldTeamQuery } from '@/modules/dc'
@@ -97,6 +98,10 @@ function getMonthStartISO(): string {
 function validateDates(fromDate: string, toDate: string): boolean {
   if (!fromDate || !toDate) {
     toast.error('Please select both From Date and To Date.')
+    return false
+  }
+  if (!isValidISODate(fromDate) || !isValidISODate(toDate)) {
+    toast.error('Please select valid dates.')
     return false
   }
   const today = getTodayISO()

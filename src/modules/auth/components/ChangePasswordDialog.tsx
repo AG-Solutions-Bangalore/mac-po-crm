@@ -17,6 +17,7 @@ import {
   getApiMessage,
   isApiSuccess,
 } from '@/lib/api-response'
+import { validateNewPassword } from '@/lib/validation'
 import { useAuth } from '../context/AuthContext'
 import { useChangePasswordMutation } from '../hooks/useAuth'
 
@@ -55,8 +56,12 @@ export function ChangePasswordDialog({
       toast.error('Please fill in all fields.')
       return
     }
-    if (newPassword.length < 6) {
-      toast.error('New password must be at least 6 characters long.')
+    const passwordError = validateNewPassword(newPassword, {
+      username: username.trim(),
+      oldPassword,
+    })
+    if (passwordError) {
+      toast.error(passwordError)
       return
     }
     if (newPassword !== confirmPassword) {

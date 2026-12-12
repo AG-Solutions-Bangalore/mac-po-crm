@@ -19,8 +19,7 @@ import {
 import { AuthInput } from '../components/AuthInput'
 import { AuthShell } from '../components/AuthShell'
 import { useForgotPasswordMutation } from '../hooks/useAuth'
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+import { isValidEmail } from '@/lib/validation'
 
 export function ForgotPasswordPage() {
   const [username, setUsername] = useState('')
@@ -39,7 +38,7 @@ export function ForgotPasswordPage() {
       toast.error('Please enter both username and email address.')
       return
     }
-    if (!EMAIL_REGEX.test(trimmedEmail)) {
+    if (!isValidEmail(trimmedEmail)) {
       toast.error('Please enter a valid email address.')
       return
     }
