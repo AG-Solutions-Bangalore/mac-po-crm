@@ -191,9 +191,7 @@ export function PoPurchaseSlipPage() {
               <p className="mt-0.5 text-slate-600">
                 Date: {formatDateDDMMYYYY(po.po_date)}
               </p>
-              <p className="mt-0.5 text-slate-600">
-                Status: {po.po_status || po.status || 'Pending'}
-              </p>
+             
             </div>
           </div>
 
@@ -257,7 +255,7 @@ export function PoPurchaseSlipPage() {
                   <th className="px-3 py-2 text-right font-semibold">
                     Received Qty
                   </th>
-                  <th className="px-3 py-2 font-semibold">Status</th>
+                 
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -286,9 +284,7 @@ export function PoPurchaseSlipPage() {
                       <td className="px-3 py-2 text-right tabular-nums text-slate-700">
                         {sub.po_sub_received_qnty ?? 0}
                       </td>
-                      <td className="px-3 py-2 text-slate-600">
-                        {sub.po_sub_status || 'Pending'}
-                      </td>
+                     
                     </tr>
                   ))
                 )}
