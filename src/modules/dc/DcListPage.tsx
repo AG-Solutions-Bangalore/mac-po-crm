@@ -1,15 +1,20 @@
 import { useMemo, useState } from 'react'
 import {
+  BadgeCheck,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Eye,
   History,
   Loader2,
   Pencil,
+  Plus,
   Printer,
   RefreshCw,
   Search,
   Truck,
+  XCircle,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -32,7 +37,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   getApiErrorMessage,
   getApiMessage,
@@ -44,16 +48,7 @@ import { useCyearsQuery } from '@/modules/po'
 import type { DcStatus } from '@/types/dc'
 import { normalizeDcStatus } from './api/dcApi'
 import { DcHistoryDialog } from './components/DcHistoryDialog'
-import { DcReceiptDialog } from './components/DcReceiptDialog'
 import { useDcListQuery, useUpdateDcStatusMutation } from './hooks/useDc'
-
-const DC_TABS = [
-  { value: 'all', label: 'All' },
-  { value: 'Pending', label: 'Pending' },
-  { value: 'Accept', label: 'Accept' },
-  { value: 'Cancel', label: 'Cancel' },
-  { value: 'Complete', label: 'Complete' },
-] as const
 
 function getStatusSelectClass(status: DcStatus): string {
   if (status === 'Complete') {
@@ -76,8 +71,6 @@ export function DcListPage() {
   const [page, setPage] = useState(1)
   const [historyDcRef, setHistoryDcRef] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [slipDcId, setSlipDcId] = useState<string | number | null>(null)
-  const [slipOpen, setSlipOpen] = useState(false)
   const [updatingStatusId, setUpdatingStatusId] = useState<
     string | number | null
   >(null)
@@ -88,6 +81,43 @@ export function DcListPage() {
     search,
     year: yearFilter,
     status: statusTab,
+  })
+  // Dedicated totals (per_page=1, only `total` used) — same pattern as
+  // PO list: status cards stay static when switching tabs.
+  const allCountQuery = useDcListQuery({
+    page: 1,
+    per_page: 1,
+    search,
+    year: yearFilter,
+    status: 'all',
+  })
+  const pendingCountQuery = useDcListQuery({
+    page: 1,
+    per_page: 1,
+    search,
+    year: yearFilter,
+    status: 'Pending',
+  })
+  const acceptCountQuery = useDcListQuery({
+    page: 1,
+    per_page: 1,
+    search,
+    year: yearFilter,
+    status: 'Accept',
+  })
+  const cancelCountQuery = useDcListQuery({
+    page: 1,
+    per_page: 1,
+    search,
+    year: yearFilter,
+    status: 'Cancel',
+  })
+  const completeCountQuery = useDcListQuery({
+    page: 1,
+    per_page: 1,
+    search,
+    year: yearFilter,
+    status: 'Complete',
   })
   const statusMutation = useUpdateDcStatusMutation()
 
@@ -145,56 +175,145 @@ export function DcListPage() {
   const currentPage = data?.currentPage ?? 1
   const lastPage = data?.lastPage ?? 1
 
+  const statusCounts = {
+    all:
+      allCountQuery.data?.total ??
+      (statusTab === 'all' ? data?.total : undefined) ??
+      '—',
+    Pending:
+      pendingCountQuery.data?.total ??
+      (statusTab === 'Pending' ? data?.total : undefined) ??
+      '—',
+    Accept:
+      acceptCountQuery.data?.total ??
+      (statusTab === 'Accept' ? data?.total : undefined) ??
+      '—',
+    Cancel:
+      cancelCountQuery.data?.total ??
+      (statusTab === 'Cancel' ? data?.total : undefined) ??
+      '—',
+    Complete:
+      completeCountQuery.data?.total ??
+      (statusTab === 'Complete' ? data?.total : undefined) ??
+      '—',
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title="DC"
+        title="Delivery Challans"
         subtitle="Manage delivery challans, field team assignments, and stock dispatch."
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            aria-label="Refresh delivery challans"
-            title="Refresh delivery challans"
-          >
-            <RefreshCw
-              className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
-            />
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              aria-label="Refresh delivery challans"
+              title="Refresh delivery challans"
+              className="size-10 rounded-full bg-card"
+            >
+              <RefreshCw
+                className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
+              />
+            </Button>
+            <Button
+              type="button"
+              onClick={() => navigate('/dc/create')}
+              className="bg-brand-gradient h-10 gap-2 rounded-full px-5 text-white shadow-md shadow-primary/20 hover:opacity-95"
+            >
+              <Plus className="size-4" />
+              New DC
+            </Button>
+          </>
         }
       />
 
+      {/* Status summary cards — same design as Purchase Orders */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        {[
+          {
+            key: 'all',
+            label: 'All Challans',
+            count: statusCounts.all,
+            icon: Truck,
+            tint: 'bg-brand-soft text-primary',
+          },
+          {
+            key: 'Pending',
+            label: 'Pending',
+            count: statusCounts.Pending,
+            icon: Clock,
+            tint: 'bg-status-pending-bg text-status-pending',
+          },
+          {
+            key: 'Accept',
+            label: 'Accept',
+            count: statusCounts.Accept,
+            icon: CheckCircle2,
+            tint: 'bg-status-ongoing-bg text-status-ongoing',
+          },
+          {
+            key: 'Cancel',
+            label: 'Canceled',
+            count: statusCounts.Cancel,
+            icon: XCircle,
+            tint: 'bg-status-canceled-bg text-status-canceled',
+          },
+          {
+            key: 'Complete',
+            label: 'Complete',
+            count: statusCounts.Complete,
+            icon: BadgeCheck,
+            tint: 'bg-status-approved-bg text-status-approved',
+          },
+        ].map((card) => {
+          const Icon = card.icon
+          const active = statusTab === card.key
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => {
+                setStatusTab(card.key)
+                setPage(1)
+              }}
+              className={cn(
+                'bento-shadow flex items-center justify-between rounded-2xl border px-3 py-3 text-left transition-all hover:-translate-y-0.5 sm:px-4 sm:py-3.5',
+                active
+                  ? 'border-primary/40 bg-card ring-2 ring-primary/15'
+                  : 'border-border/80 bg-card',
+              )}
+            >
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  {card.label}
+                </p>
+                <p className="mt-1 text-xl font-bold text-foreground tabular-nums sm:text-2xl">
+                  {card.count}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  'flex size-10 shrink-0 items-center justify-center rounded-2xl',
+                  card.tint,
+                )}
+              >
+                <Icon className="size-5" />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
       <Card>
         <CardContent className="space-y-4">
-          <Tabs
-            value={statusTab}
-            onValueChange={(val) => {
-              setStatusTab(val ?? 'all')
-              setPage(1)
-            }}
-          >
-            <TabsList
-              variant="line"
-              className="h-auto w-full justify-start gap-6 rounded-none border-b border-border bg-transparent p-0"
-            >
-              {DC_TABS.map((tab) => (
-                <TabsTrigger
-                  key={tab.value}
-                  value={tab.value}
-                  className="flex-none rounded-none px-0.5 pt-1 pb-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-active:font-semibold data-active:text-foreground after:bottom-[-1px] after:h-[2px] after:bg-foreground"
-                >
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative max-w-sm flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <div className="relative max-w-md flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
                 value={search}
@@ -203,7 +322,7 @@ export function DcListPage() {
                   setPage(1)
                 }}
                 placeholder="Search DC ref, field team, project or status..."
-                className="pl-9"
+                className="rounded-full pl-9"
               />
             </div>
 
@@ -214,7 +333,7 @@ export function DcListPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="w-full sm:w-[140px]">
+              <SelectTrigger className="w-full rounded-full sm:w-[140px]">
                 <SelectValue placeholder="All Years" />
               </SelectTrigger>
               <SelectContent>
@@ -260,10 +379,10 @@ export function DcListPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="overflow-x-auto rounded-2xl border border-border/50">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableRow className="hover:bg-transparent">
                       <TableHead>DC Ref</TableHead>
                       <TableHead>Date</TableHead>
                       <TableHead>Field Team</TableHead>
@@ -273,31 +392,46 @@ export function DcListPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredItems.map((dc) => {
+                    {filteredItems.map((dc, idx) => {
                       const status = normalizeDcStatus(
                         dc.dc_status ?? dc.status,
                       )
+                      const memberName =
+                        dc.field_name || dc.sales_name || '—'
+                      const initials = memberName
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((w) => w[0]?.toUpperCase() ?? '')
+                        .join('')
                       return (
                         <TableRow
                           key={dc.id}
                           onClick={() => navigate(`/dc/${dc.id}`)}
-                          className="cursor-pointer"
+                          style={{ animationDelay: `${Math.min(idx * 28, 320)}ms` }}
+                          className="row-enter cursor-pointer"
                         >
                           <TableCell className="font-medium text-foreground">
-                            {dc.dc_ref || dc.dc_no || `#${dc.id}`}
+                            <span className="inline-flex items-center rounded-lg bg-brand-soft px-2.5 py-1 text-xs font-semibold text-primary">
+                              {dc.dc_ref || dc.dc_no || `#${dc.id}`}
+                            </span>
                           </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
+                          <TableCell className="text-sm text-muted-foreground tabular-nums">
                             {formatDateDDMMYYYY(dc.dc_date)}
                           </TableCell>
                           <TableCell className="text-sm text-foreground">
-                            <div>
-                              {dc.field_name || dc.sales_name || '—'}
-                            </div>
-                            {dc.field_mobile ? (
-                              <div className="text-xs text-muted-foreground">
-                                {dc.field_mobile}
+                            <div className="flex items-center gap-2.5">
+                              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-bold text-foreground">
+                                {initials || '—'}
+                              </span>
+                              <div>
+                                <div className="font-medium">{memberName}</div>
+                                {dc.field_mobile ? (
+                                  <div className="text-xs text-muted-foreground">
+                                    {dc.field_mobile}
+                                  </div>
+                                ) : null}
                               </div>
-                            ) : null}
+                            </div>
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">
                             {dc.project_ref || '—'}
@@ -360,10 +494,7 @@ export function DcListPage() {
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => {
-                                  setSlipDcId(dc.id)
-                                  setSlipOpen(true)
-                                }}
+                                onClick={() => navigate(`/dc/${dc.id}/slip`)}
                                 aria-label={`Delivery challan for DC ${dc.dc_ref || dc.id}`}
                                 title="Delivery Challan"
                               >
@@ -443,11 +574,6 @@ export function DcListPage() {
         onOpenChange={setHistoryOpen}
       />
 
-      <DcReceiptDialog
-        dcId={slipDcId}
-        open={slipOpen}
-        onOpenChange={setSlipOpen}
-      />
     </div>
   )
 }

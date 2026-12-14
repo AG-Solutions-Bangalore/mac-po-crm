@@ -271,18 +271,18 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wraps items-center gap-2.5">
           <Button
             variant="outline"
             onClick={() => navigate('/dc')}
-            className="h-10 rounded-full border-border/80 bg-card px-4 text-sm font-medium"
+            className="h-10 rounded-full border-border/80 bg-card px-4 text-[12px] md:text-sm font-medium"
           >
             <Truck className="mr-1.5 size-4" />
             Delivery Challans
           </Button>
           <Button
             onClick={() => navigate('/po')}
-            className="bg-brand-gradient h-10 rounded-full px-5 text-sm font-semibold text-white shadow-md shadow-primary/20 hover:opacity-95"
+            className="bg-brand-gradient h-10 rounded-full px-5 text-[12px] md:text-sm  font-semibold text-white shadow-md shadow-primary/20 hover:opacity-95"
           >
             <Plus className="mr-1.5 size-4" />
             Purchase Orders
@@ -291,7 +291,7 @@ export function DashboardPage() {
       </div>
 
       {/* 4-Column KPI Bento Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {/* Featured Primary Cobalt Card: Total POs */}
         <Card
           onClick={() => navigate('/po')}
@@ -307,16 +307,16 @@ export function DashboardPage() {
                 <p className="text-xs font-medium text-white/80">
                   Total Purchase Orders
                 </p>
-                <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">
+                <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
                   {totalPos.toLocaleString()}
                 </p>
               </div>
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-white backdrop-blur-xs">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-2xl sm:size-10 bg-white/20 text-white backdrop-blur-xs">
                 <ClipboardList className="size-5" />
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-white/85">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs text-white/85">
               <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 font-medium">
                 {receivedPos} received
               </span>
@@ -338,16 +338,16 @@ export function DashboardPage() {
                 <p className="text-xs font-medium text-muted-foreground">
                   Pending POs
                 </p>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                <p className="mt-2 text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
                   {pendingPos.toLocaleString()}
                 </p>
               </div>
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-status-pending-bg text-status-pending">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-2xl sm:size-10 bg-status-pending-bg text-status-pending">
                 <Clock className="size-5" />
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-status-canceled-bg px-2.5 py-0.5 font-semibold text-status-canceled">
                 {canceledPos} Canceled
               </span>
@@ -367,16 +367,16 @@ export function DashboardPage() {
                 <p className="text-xs font-medium text-muted-foreground">
                   Total DCs
                 </p>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                <p className="mt-2 text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
                   {totalDcs.toLocaleString()}
                 </p>
               </div>
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-primary">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-2xl sm:size-10 bg-brand-soft text-primary">
                 <Truck className="size-5" />
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-status-approved-bg px-2.5 py-0.5 font-semibold text-status-approved">
                 <span className="size-1.5 rounded-full bg-status-approved" />
                 {completeDcs} Completed
@@ -397,16 +397,16 @@ export function DashboardPage() {
                 <p className="text-xs font-medium text-muted-foreground">
                   Pending DCs
                 </p>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                <p className="mt-2 text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
                   {pendingDcs.toLocaleString()}
                 </p>
               </div>
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-status-ongoing-bg text-status-ongoing">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-2xl sm:size-10 bg-status-ongoing-bg text-status-ongoing">
                 <Clock className="size-5" />
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-status-canceled-bg px-2.5 py-0.5 font-semibold text-status-canceled">
                 {cancelDcs} Canceled
               </span>
@@ -420,7 +420,7 @@ export function DashboardPage() {
       <div className="grid gap-4 lg:grid-cols-12">
         {/* graph1: PO Yearly Graph */}
         <Card className="lg:col-span-7">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
             <div>
               <CardTitle className="text-base font-semibold">
                 Purchase Orders Overview (graph1)
@@ -431,7 +431,7 @@ export function DashboardPage() {
             </div>
             <Link
               to="/po"
-              className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               Details <ArrowUpRight className="size-3.5" />
             </Link>
@@ -540,7 +540,7 @@ export function DashboardPage() {
 
         {/* PO Donut Chart */}
         <Card className="lg:col-span-5">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
             <div>
               <CardTitle className="text-base font-semibold">
                 PO Status Breakdown
@@ -681,7 +681,7 @@ export function DashboardPage() {
       <div className="grid gap-4 lg:grid-cols-12">
         {/* graph2: DC Yearly Graph */}
         <Card className="lg:col-span-7">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
             <div>
               <CardTitle className="text-base font-semibold">
                 Delivery Challans Overview (graph2)
@@ -692,7 +692,7 @@ export function DashboardPage() {
             </div>
             <Link
               to="/dc"
-              className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               Details <ArrowUpRight className="size-3.5" />
             </Link>
@@ -807,7 +807,7 @@ export function DashboardPage() {
 
         {/* DC Donut Chart */}
         <Card className="lg:col-span-5">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
+          <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
             <div>
               <CardTitle className="text-base font-semibold">
                 DC Status Breakdown
@@ -945,7 +945,7 @@ export function DashboardPage() {
       </div>
 
       {/* Secondary Row: Vendors & Projects */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-4">
         <Card
           onClick={() => navigate('/vendors')}
           className="cursor-pointer transition-all duration-200 hover:-translate-y-0.5"
@@ -956,15 +956,15 @@ export function DashboardPage() {
                 <p className="text-xs font-medium text-muted-foreground">
                   Total Vendors
                 </p>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                <p className="mt-2 text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
                   {totalVendors.toLocaleString()}
                 </p>
               </div>
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-primary">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-2xl sm:size-10 bg-brand-soft text-primary">
                 <Building2 className="size-5" />
               </div>
             </div>
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-status-approved-bg px-2.5 py-0.5 font-semibold text-status-approved">
                 <span className="size-1.5 rounded-full bg-status-approved" />
                 {activeVendors} Active
@@ -984,15 +984,15 @@ export function DashboardPage() {
                 <p className="text-xs font-medium text-muted-foreground">
                   Ongoing Projects
                 </p>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                <p className="mt-2 text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
                   {ongoingProjects.toLocaleString()}
                 </p>
               </div>
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-status-ongoing-bg text-status-ongoing">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-2xl sm:size-10 bg-status-ongoing-bg text-status-ongoing">
                 <FolderKanban className="size-5" />
               </div>
             </div>
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
               <span className="text-muted-foreground">Active pipeline</span>
               <span className="inline-flex items-center gap-0.5 font-medium text-primary">
                 View <ArrowUpRight className="size-3.5" />
@@ -1011,15 +1011,15 @@ export function DashboardPage() {
                 <p className="text-xs font-medium text-muted-foreground">
                   Completed Projects
                 </p>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
+                <p className="mt-2 text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
                   {completeProjects.toLocaleString()}
                 </p>
               </div>
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-status-completed-bg text-status-completed">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-2xl sm:size-10 bg-status-completed-bg text-status-completed">
                 <CheckCircle2 className="size-5" />
               </div>
             </div>
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
               <span className="text-muted-foreground">Finished projects</span>
               <span className="inline-flex items-center gap-0.5 font-medium text-primary">
                 View <ArrowUpRight className="size-3.5" />
@@ -1031,7 +1031,7 @@ export function DashboardPage() {
 
       {/* Bottom Bento Row: Recent Purchase Orders */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
           <div>
             <CardTitle className="text-base font-semibold">
               Recent Purchase Orders

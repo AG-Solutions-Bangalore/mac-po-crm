@@ -1,27 +1,6 @@
-import { useMemo, useState } from 'react'
-import {
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardList,
-  Clock,
-  Eye,
-  History,
-  Loader2,
-  PackageCheck,
-  Pencil,
-  Plus,
-  Printer,
-  RefreshCw,
-  Search,
-  XCircle,
-} from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -38,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import {
   getApiErrorMessage,
   getApiMessage,
@@ -47,12 +27,30 @@ import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { cn } from '@/lib/utils'
 import type { PoStatus } from '@/types/po'
 import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  Eye,
+  History,
+  Loader2,
+  PackageCheck,
+  Pencil,
+  Printer,
+  RefreshCw,
+  Search,
+  XCircle
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import {
   areAllOrderQuantitiesReceived,
   normalizePoStatus,
   poApi,
 } from './api/poApi'
 import { PoHistoryDialog } from './components/PoHistoryDialog'
-import { PoPurchaseSlipDialog } from './components/PoPurchaseSlipDialog'
 import { PoReceiveDialog } from './components/PoReceiveDialog'
 import {
   useCyearsQuery,
@@ -78,8 +76,6 @@ export function PoListPage() {
   const [page, setPage] = useState(1)
   const [receivePoId, setReceivePoId] = useState<string | number | null>(null)
   const [receiveOpen, setReceiveOpen] = useState(false)
-  const [slipPoId, setSlipPoId] = useState<string | number | null>(null)
-  const [slipOpen, setSlipOpen] = useState(false)
   const [historyPoRef, setHistoryPoRef] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [updatingStatusId, setUpdatingStatusId] = useState<
@@ -94,6 +90,38 @@ export function PoListPage() {
     search: debouncedSearch,
     year: yearFilter,
     status: statusTab,
+  })
+  // Dedicated totals (per_page=1, only `total` is used) so the status
+  // cards don't depend on the current page/filtered items: "All Orders"
+  // always shows the overall total for the current search/year, and
+  // switching status tabs never changes any card count.
+  const allCountQuery = usePoListQuery({
+    page: 1,
+    per_page: 1,
+    search: debouncedSearch,
+    year: yearFilter,
+    status: 'all',
+  })
+  const pendingCountQuery = usePoListQuery({
+    page: 1,
+    per_page: 1,
+    search: debouncedSearch,
+    year: yearFilter,
+    status: 'Pending',
+  })
+  const receivedCountQuery = usePoListQuery({
+    page: 1,
+    per_page: 1,
+    search: debouncedSearch,
+    year: yearFilter,
+    status: 'Received',
+  })
+  const cancelCountQuery = usePoListQuery({
+    page: 1,
+    per_page: 1,
+    search: debouncedSearch,
+    year: yearFilter,
+    status: 'Cancel',
   })
   const statusMutation = useUpdatePoStatusMutation()
 
@@ -161,24 +189,24 @@ export function PoListPage() {
   const currentPage = data?.currentPage ?? 1
   const lastPage = data?.lastPage ?? 1
 
-  const statusCounts = useMemo(() => {
-    const items = data?.items ?? []
-    let pending = 0
-    let received = 0
-    let cancel = 0
-    for (const item of items) {
-      const s = normalizePoStatus(item.po_status ?? item.status)
-      if (s === 'Received') received += 1
-      else if (s === 'Cancel') cancel += 1
-      else pending += 1
-    }
-    return {
-      all: data?.total ?? items.length,
-      Pending: pending,
-      Received: received,
-      Cancel: cancel,
-    }
-  }, [data?.items, data?.total])
+  const statusCounts = {
+    all:
+      allCountQuery.data?.total ??
+      (statusTab === 'all' ? data?.total : undefined) ??
+      '—',
+    Pending:
+      pendingCountQuery.data?.total ??
+      (statusTab === 'Pending' ? data?.total : undefined) ??
+      '—',
+    Received:
+      receivedCountQuery.data?.total ??
+      (statusTab === 'Received' ? data?.total : undefined) ??
+      '—',
+    Cancel:
+      cancelCountQuery.data?.total ??
+      (statusTab === 'Cancel' ? data?.total : undefined) ??
+      '—',
+  }
 
   return (
     <div className="space-y-5">
@@ -201,20 +229,13 @@ export function PoListPage() {
                 className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
               />
             </Button>
-            <Button
-              type="button"
-              onClick={() => navigate('/po/create')}
-              className="bg-brand-gradient h-10 gap-2 rounded-full px-5 text-white shadow-md shadow-primary/20 hover:opacity-95"
-            >
-              <Plus className="size-4" />
-              New PO
-            </Button>
+            
           </>
         }
       />
 
       {/* 4-Card Status Summary Strip (Reference: Gestion des commandes) */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
           {
             key: 'all',
@@ -256,7 +277,7 @@ export function PoListPage() {
                 setPage(1)
               }}
               className={cn(
-                'bento-shadow flex items-center justify-between rounded-2xl border px-4 py-3.5 text-left transition-all hover:-translate-y-0.5',
+                'bento-shadow flex items-center justify-between rounded-2xl border px-3 py-3 text-left transition-all hover:-translate-y-0.5 sm:px-4 sm:py-3.5',
                 active
                   ? 'border-primary/40 bg-card ring-2 ring-primary/15'
                   : 'border-border/80 bg-card',
@@ -266,7 +287,7 @@ export function PoListPage() {
                 <p className="text-xs font-medium text-muted-foreground">
                   {card.label}
                 </p>
-                <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+                <p className="mt-1 text-xl font-bold text-foreground tabular-nums sm:text-2xl">
                   {card.count}
                 </p>
               </div>
@@ -476,10 +497,7 @@ export function PoListPage() {
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => {
-                                  setSlipPoId(po.id)
-                                  setSlipOpen(true)
-                                }}
+                                onClick={() => navigate(`/po/${po.id}/slip`)}
                                 aria-label={`Purchase slip for PO ${po.po_ref || po.id}`}
                                 title="Purchase Slip"
                               >
@@ -557,12 +575,6 @@ export function PoListPage() {
         poId={receivePoId}
         open={receiveOpen}
         onOpenChange={setReceiveOpen}
-      />
-
-      <PoPurchaseSlipDialog
-        poId={slipPoId}
-        open={slipOpen}
-        onOpenChange={setSlipOpen}
       />
 
       <PoHistoryDialog

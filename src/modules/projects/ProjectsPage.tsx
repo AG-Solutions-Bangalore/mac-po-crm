@@ -71,11 +71,11 @@ export function ProjectsPage() {
       />
 
       {/* Project Summary Bento Cards */}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={() => setActiveTab('ongoing')}
-          className={`bento-shadow flex items-center justify-between rounded-2xl border px-5 py-4 text-left transition-all hover:-translate-y-0.5 ${
+          className={`bento-shadow flex items-center justify-between rounded-2xl border px-3 py-3.5 text-left sm:px-5 sm:py-4 transition-all hover:-translate-y-0.5 ${
             activeTab === 'ongoing'
               ? 'border-primary/40 bg-card ring-2 ring-primary/15'
               : 'border-border/80 bg-card'
@@ -85,7 +85,7 @@ export function ProjectsPage() {
             <p className="text-xs font-medium text-muted-foreground">
               Ongoing Projects
             </p>
-            <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+            <p className="mt-1 text-xl font-bold text-foreground tabular-nums sm:text-2xl">
               {ongoingQuery.data?.total ?? 0}
             </p>
           </div>
@@ -97,7 +97,7 @@ export function ProjectsPage() {
         <button
           type="button"
           onClick={() => setActiveTab('complete')}
-          className={`bento-shadow flex items-center justify-between rounded-2xl border px-5 py-4 text-left transition-all hover:-translate-y-0.5 ${
+          className={`bento-shadow flex items-center justify-between rounded-2xl border px-3 py-3.5 text-left sm:px-5 sm:py-4 transition-all hover:-translate-y-0.5 ${
             activeTab === 'complete'
               ? 'border-primary/40 bg-card ring-2 ring-primary/15'
               : 'border-border/80 bg-card'
@@ -107,7 +107,7 @@ export function ProjectsPage() {
             <p className="text-xs font-medium text-muted-foreground">
               Completed Projects
             </p>
-            <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
+            <p className="mt-1 text-xl font-bold text-foreground tabular-nums sm:text-2xl">
               {completeQuery.data?.total ?? 0}
             </p>
           </div>

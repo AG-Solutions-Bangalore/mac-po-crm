@@ -26,6 +26,12 @@ import {
   getApiMessage,
   isApiSuccess,
 } from '@/lib/api-response'
+import {
+  GSTIN_REGEX as GST_REGEX,
+  INDIAN_MOBILE_REGEX as MOBILE_REGEX,
+  hasValidTextLength,
+  normalizeIndianMobile as normalizeMobile,
+} from '@/lib/validation'
 import type { VendorRecord } from '@/types/vendor'
 import { normalizeVendorStatus } from '../api/vendorApi'
 import {
@@ -61,17 +67,6 @@ const EMPTY_FORM: VendorFormState = {
   vendor_contact_mobile: '',
   vendor_contact_alternate_mobile: '',
   vendor_status: 'Active',
-}
-
-const GST_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
-const MOBILE_REGEX = /^[6-9]\d{9}$/
-
-function normalizeMobile(value: string): string {
-  const digits = value.replace(/[\s()-]/g, '')
-  if (digits.startsWith('+91')) return digits.slice(3)
-  if (/^91\d{10}$/.test(digits)) return digits.slice(2)
-  if (/^0\d{10}$/.test(digits)) return digits.slice(1)
-  return digits
 }
 
 function sanitizeGstInput(value: string): string {
@@ -210,6 +205,11 @@ export function VendorFormDialog({
       toast.error('Vendor name is required.')
       return
     }
+    if (!hasValidTextLength(vendor_name, 2, 100)) {
+      toast.error('Vendor name must be 2–100 characters.')
+      document.getElementById('vendor_name')?.focus()
+      return
+    }
     if (!vendor_state) {
       toast.error('Vendor state is required.')
       return
@@ -238,6 +238,19 @@ export function VendorFormDialog({
     if (firstInvalidField) {
       toast.error(fieldErrors[firstInvalidField])
       document.getElementById(firstInvalidField)?.focus()
+      return
+    }
+    if (
+      form.vendor_contact_name.trim() &&
+      !hasValidTextLength(form.vendor_contact_name, 2, 100)
+    ) {
+      toast.error('Contact person name must be 2–100 characters.')
+      document.getElementById('vendor_contact_name')?.focus()
+      return
+    }
+    if (!hasValidTextLength(form.vendor_address, 0, 500)) {
+      toast.error('Address must be at most 500 characters.')
+      document.getElementById('vendor_address')?.focus()
       return
     }
 
@@ -313,6 +326,7 @@ export function VendorFormDialog({
                   value={form.vendor_name}
                   onChange={(e) => updateField('vendor_name', e.target.value)}
                   placeholder="Enter vendor name"
+                  maxLength={100}
                   required
                 />
               </div>
@@ -370,6 +384,7 @@ export function VendorFormDialog({
                     updateField('vendor_contact_name', e.target.value)
                   }
                   placeholder="Enter contact person name"
+                  maxLength={100}
                 />
               </div>
 
@@ -490,6 +505,7 @@ export function VendorFormDialog({
                     updateField('vendor_address', e.target.value)
                   }
                   placeholder="Enter full vendor address"
+                  maxLength={500}
                   rows={3}
                 />
               </div>

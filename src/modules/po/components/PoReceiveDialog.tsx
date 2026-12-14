@@ -25,6 +25,7 @@ import {
   getApiMessage,
   isApiSuccess,
 } from '@/lib/api-response'
+import { isWholeNumberQty } from '@/lib/validation'
 import type { PoSubRecord } from '@/types/po'
 import {
   usePoDetailQuery,
@@ -98,8 +99,26 @@ function PoReceiveForm({
 
     for (const row of rows) {
       const qty = Number(row.po_sub_received_qnty)
-      if (!Number.isFinite(qty) || qty < 0) {
-        toast.error(`Enter a valid received quantity for ${row.product_name}.`)
+      if (
+        !Number.isFinite(qty) ||
+        qty < 0 ||
+        !isWholeNumberQty(row.po_sub_received_qnty)
+      ) {
+        toast.error(
+          `Enter a valid received quantity (whole number) for ${row.product_name}.`,
+        )
+        return
+      }
+      if (row.po_sub_isReceived && qty <= 0) {
+        toast.error(
+          `Enter a received quantity greater than 0 for ${row.product_name}, or uncheck it.`,
+        )
+        return
+      }
+      if (qty > row.order_qnty) {
+        toast.error(
+          `Received quantity for ${row.product_name} cannot exceed order quantity (${row.order_qnty}).`,
+        )
         return
       }
     }
@@ -177,6 +196,8 @@ function PoReceiveForm({
                   <TableCell>
                     <Input
                       type="number"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       min={0}
                       step="1"
                       value={row.po_sub_received_qnty}

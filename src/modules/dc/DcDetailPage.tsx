@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   ArrowLeft,
   Calendar,
@@ -44,13 +43,11 @@ import {
 import { formatDateDDMMYYYY } from '@/lib/date-format'
 import type { DcStatus } from '@/types/dc'
 import { normalizeDcStatus } from './api/dcApi'
-import { DcReceiptDialog } from './components/DcReceiptDialog'
 import { useDcDetailQuery, useUpdateDcStatusMutation } from './hooks/useDc'
 
 export function DcDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const [slipOpen, setSlipOpen] = useState(false)
 
   const dcQuery = useDcDetailQuery(id)
   const statusMutation = useUpdateDcStatusMutation()
@@ -100,7 +97,7 @@ export function DcDetailPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setSlipOpen(true)}
+                  onClick={() => navigate(`/dc/${id}/slip`)}
                   className="gap-2"
                 >
                   <Printer className="size-4" />
@@ -145,7 +142,7 @@ export function DcDetailPage() {
         </Card>
       ) : (
         <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <Card size="sm">
               <CardContent className="space-y-1.5">
                 <div className="text-xs font-medium text-muted-foreground">
@@ -279,8 +276,6 @@ export function DcDetailPage() {
           </Card>
         </div>
       )}
-
-      <DcReceiptDialog dcId={id ?? null} open={slipOpen} onOpenChange={setSlipOpen} />
     </div>
   )
 }

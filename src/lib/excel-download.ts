@@ -63,6 +63,22 @@ const HEADER_LABELS: Record<string, string> = {
   mobile: 'Mobile',
   email: 'Email',
   name: 'Name',
+  balance: 'Balance',
+  stock_balance: 'Stock Balance',
+  opening_balance: 'Opening Balance',
+  closing_balance: 'Closing Balance',
+  opening_stock: 'Opening Stock',
+  closing_stock: 'Closing Stock',
+  received_qty: 'Received Qty',
+  issued_qty: 'Issued Qty',
+  received: 'Received',
+  issued: 'Issued',
+  month: 'Month',
+  month_name: 'Month',
+  stock: 'Stock',
+  order_qnty: 'Order Qty',
+  sale_qnty: 'Sale Qty',
+  purchase_qnty: 'Purchase Qty',
 }
 
 const HEADER_WORDS: Record<string, string> = {
@@ -74,7 +90,7 @@ const HEADER_WORDS: Record<string, string> = {
   qty: 'Qty',
 }
 
-function humanizeHeader(key: string): string {
+export function humanizeHeader(key: string): string {
   const known = HEADER_LABELS[key.toLowerCase()]
   if (known) return known
   return key
@@ -161,6 +177,81 @@ function toExcelValue(key: string, value: unknown): string | number | boolean | 
   return value as string
 }
 
+export type ReportColumnAlign = 'left' | 'center' | 'right'
+
+export interface DerivedReportColumn {
+  key: string
+  header: string
+  align: ReportColumnAlign
+}
+
+/**
+ * Derives the same columns (and alignment heuristic) used by
+ * downloadRowsAsExcel, so View/Print/PDF match the Excel columns exactly.
+ */
+export function deriveReportColumns(
+  rows: Record<string, unknown>[],
+): DerivedReportColumn[] {
+  const keys: string[] = []
+  for (const row of rows) {
+    for (const key of Object.keys(row)) {
+      if (key !== 'subs' && !keys.includes(key)) keys.push(key)
+    }
+  }
+
+  return keys.map((key) => {
+    const values = rows
+      .map((row) => toExcelValue(key, row[key]))
+      .filter((v) => v !== null && v !== undefined)
+    let align: ReportColumnAlign = 'left'
+    if (values.length > 0 && values.every((v) => v instanceof Date)) {
+      align = 'center'
+    } else if (values.length > 0 && values.every((v) => typeof v === 'number')) {
+      align = 'right'
+    } else if (/status|_id$|^id$|_no$|date/i.test(key)) {
+      align = 'center'
+    }
+    return { key, header: humanizeHeader(key), align }
+  })
+}
+
+/** Formats one cell for View/Print/PDF exactly as it appears in Excel. */
+export function formatReportCellValue(key: string, value: unknown): string {
+  const converted = toExcelValue(key, value)
+  if (converted === null || converted === undefined || converted === '') {
+    return '—'
+  }
+  if (converted instanceof Date) {
+    return formatDateDDMMYYYY(converted.toISOString())
+  }
+  return String(converted)
+}
+
+/**
+ * Totals for quantity/amount columns (same rule as the Excel TOTAL row):
+ * only qnty/qty/amount columns where at least one value is numeric.
+ */
+export function computeReportTotals(
+  rows: Record<string, unknown>[],
+  keys: string[],
+): Record<string, number> {
+  const totals: Record<string, number> = {}
+  for (const key of keys) {
+    if (!/qnty|qty|amount|balance/i.test(key)) continue
+    let sum = 0
+    let hasNumeric = false
+    for (const row of rows) {
+      const value = toExcelValue(key, row[key])
+      if (typeof value === 'number') {
+        sum += value
+        hasNumeric = true
+      }
+    }
+    if (hasNumeric) totals[key] = sum
+  }
+  return totals
+}
+
 function columnLetter(columnNumber: number): string {
   let n = columnNumber
   let letters = ''
@@ -227,7 +318,7 @@ export async function downloadRowsAsExcel(options: {
 
   const sumIndexes = columns
     .map((col, i) => ({ col, i }))
-    .filter(({ col }) => /qnty|qty|amount/i.test(col.key))
+    .filter(({ col }) => /qnty|qty|amount|balance/i.test(col.key))
     .filter(({ i }) =>
       convertedRows.some((r) => typeof r[columns[i].key] === 'number'),
     )

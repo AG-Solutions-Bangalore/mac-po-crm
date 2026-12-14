@@ -5,6 +5,7 @@ import {
   EyeOff,
   Loader2,
   LockKeyhole,
+  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
@@ -67,10 +68,11 @@ export function LoginPage() {
 
   return (
     <AuthShell
-      title="Welcome back"
-      subtitle="Sign in to manage vendors and purchase orders from one focused workspace."
+      eyebrow="Mac PO CRM"
+      title="Sign in"
+      subtitle="Welcome back — sign in to manage vendors, purchase orders, delivery challans and stock."
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <AuthInput
           id="username"
           label="Username"
@@ -96,7 +98,7 @@ export function LoginPage() {
           action={
             <Link
               to="/forgot-password"
-              className="text-xs font-semibold text-base-content/55 transition hover:text-base-content hover:underline"
+              className="text-xs font-semibold text-primary transition hover:underline"
             >
               Forgot password?
             </Link>
@@ -105,7 +107,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="flex size-8 items-center justify-center rounded-full text-base-content/45 transition hover:bg-base-300/70 hover:text-base-content focus-visible:ring-2 focus-visible:ring-base-content/30 focus-visible:outline-none"
+              className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               tabIndex={-1}
             >
@@ -121,7 +123,7 @@ export function LoginPage() {
         <Button
           type="submit"
           disabled={loginMutation.isPending}
-          className="bg-brand-gradient mt-2 h-11 w-full gap-2 rounded-xl text-white shadow-sm hover:opacity-95"
+          className="bg-brand-gradient mt-1 h-12 w-full gap-2 rounded-2xl text-[15px] text-white shadow-md shadow-primary/25 hover:opacity-95"
         >
           {loginMutation.isPending ? (
             <>
@@ -137,16 +139,18 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <div className="mt-6 flex items-center gap-3">
-        <div className="h-px flex-1 bg-base-300" />
-        <span className="text-[10px] font-semibold tracking-[0.16em] text-base-content/35 uppercase">
+      <div className="mt-7 flex items-center gap-3">
+        <div className="h-px flex-1 bg-border" />
+        <span className="text-[10px] font-semibold tracking-[0.16em] text-muted-foreground/60 uppercase">
           New to Mac PO?
         </span>
-        <div className="h-px flex-1 bg-base-300" />
+        <div className="h-px flex-1 bg-border" />
       </div>
 
-      <p className="mt-4 text-center text-sm leading-relaxed text-base-content/55">
-        Ask your administrator to set up your workspace access.
+      <p className="mt-5 flex items-start gap-2.5 rounded-2xl border border-border bg-muted/50 px-4 py-3 text-left text-xs leading-relaxed text-muted-foreground">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+        New here? Ask your administrator to set up your workspace access,
+        then sign in with the username and password provided to you.
       </p>
     </AuthShell>
   )
