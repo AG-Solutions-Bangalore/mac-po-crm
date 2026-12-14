@@ -9,7 +9,6 @@ import {
   History,
   Loader2,
   Pencil,
-  Plus,
   Printer,
   RefreshCw,
   Search,
