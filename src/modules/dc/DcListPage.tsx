@@ -9,7 +9,6 @@ import {
   History,
   Loader2,
   Pencil,
-  Plus,
   Printer,
   RefreshCw,
   Search,
@@ -218,14 +217,6 @@ export function DcListPage() {
               <RefreshCw
                 className={`size-4 ${isFetching ? 'animate-spin' : ''}`}
               />
-            </Button>
-            <Button
-              type="button"
-              onClick={() => navigate('/dc/create')}
-              className="bg-brand-gradient h-10 gap-2 rounded-full px-5 text-white shadow-md shadow-primary/20 hover:opacity-95"
-            >
-              <Plus className="size-4" />
-              New DC
             </Button>
           </>
         }

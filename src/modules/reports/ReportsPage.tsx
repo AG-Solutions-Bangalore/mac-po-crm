@@ -11,7 +11,6 @@ import {
   Printer,
   Truck,
   Warehouse,
-  X,
 } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { useReactToPrint } from 'react-to-print'
@@ -29,10 +28,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SearchableSelect } from '@/components/ui/searchable-select'
 import {
-  computeReportTotals,
   deriveReportColumns,
   downloadRowsAsExcel,
-  formatReportCellValue,
 } from '@/lib/excel-download'
 import { formatDateDDMMYYYY } from '@/lib/date-format'
 import { isValidISODate } from '@/lib/validation'
@@ -43,6 +40,10 @@ import { useActiveVendorsQuery } from '@/modules/po'
 import { reportApi } from './api/reportApi'
 import { useActiveProductsQuery } from './hooks/useReports'
 import { generateReportPdf } from './lib/report-pdf'
+import { PoReportList } from './components/PoReportList'
+import { DcReportList } from './components/DcReportList'
+import { StockReportList } from './components/StockReportList'
+import { StockDetailsReportList } from './components/StockDetailsReportList'
 import type { ReportKind, ReportPreviewData } from '@/types/report'
 
 type ReportAction = 'view' | 'excel' | 'print' | 'pdf'
@@ -579,36 +580,12 @@ export function ReportsPage() {
 
   const stockRows =
     previewData?.kind === 'stock' ? previewData.rows : []
-  // Product ID is not shown in the on-page list (exports keep all columns).
-  const stockColumns = (
-    previewData?.kind === 'stock' ? previewData.columns : []
-  ).filter((c) => c.key !== 'product_id')
-  const stockTotals: Record<string, number> = computeReportTotals(
-    stockRows,
-    stockColumns.map((c) => c.key),
-  )
-  const stockFirstTotalIdx = stockColumns.findIndex(
-    (c) => stockTotals[c.key] !== undefined,
-  )
 
   // Inline preview: visible only while filters match the fetched data.
   const showPreview = Boolean(
     previewData &&
       previewData.kind === kind &&
       previewCacheKey === cacheKeyFor(kind),
-  )
-  // Product ID is never shown in on-page lists (exports keep all columns).
-  const previewColumns = (previewData?.columns ?? []).filter(
-    (c) => c.key !== 'product_id',
-  )
-  const previewTotals: Record<string, number> = previewData
-    ? computeReportTotals(
-        previewData.rows,
-        previewColumns.map((c) => c.key),
-      )
-    : {}
-  const previewFirstTotalIdx = previewColumns.findIndex(
-    (c) => previewTotals[c.key] !== undefined,
   )
 
   const handlePrint = useReactToPrint({
@@ -827,90 +804,13 @@ export function ReportsPage() {
                 No stock records found.
               </p>
             ) : (
-              <div
-                ref={printRef}
-                className="max-h-[55dvh] overflow-auto rounded-xl border border-border print:max-h-none print:overflow-visible print:rounded-none print:border-none print:p-2"
-              >
-                <div className="hidden border-b border-slate-200 pb-3 print:mb-3 print:block">
-                  <h2 className="text-base font-bold tracking-tight text-slate-900">
-                    PO STOCK REPORT
-                  </h2>
-                  <p className="text-xs text-slate-600">
-                    {previewData?.subtitle ?? 'Current stock balance'} ·
-                    Generated on {generatedOn}
-                  </p>
-                </div>
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-muted">
-                    <tr className="border-b border-border text-muted-foreground">
-                      <th className="px-4 py-3 text-center text-[11px] font-semibold tracking-wider uppercase">
-                        Sl No
-                      </th>
-                      {stockColumns.map((col) => (
-                        <th
-                          key={col.key}
-                          className={cn(
-                            'px-4 py-3 text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase',
-                            col.align === 'center' && 'text-center',
-                            col.align === 'right' && 'text-right',
-                          )}
-                        >
-                          {col.header}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {stockRows.map((row, idx) => (
-                      <tr
-                        key={idx}
-                        className="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/40"
-                      >
-                        <td className="px-4 py-3 text-center tabular-nums text-muted-foreground">
-                          {idx + 1}
-                        </td>
-                        {stockColumns.map((col) => (
-                          <td
-                            key={col.key}
-                            className={cn(
-                              'px-4 py-3 whitespace-nowrap',
-                              col.key === 'product_name' &&
-                                'font-medium text-foreground',
-                              col.align === 'center' && 'text-center',
-                              col.align === 'right' &&
-                                'text-right tabular-nums',
-                            )}
-                          >
-                            {formatReportCellValue(col.key, row[col.key])}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                  {stockFirstTotalIdx >= 0 ? (
-                    <tfoot>
-                      <tr className="border-t border-border bg-muted/55 font-semibold">
-                        <td
-                          className="px-4 py-3 text-right"
-                          colSpan={stockFirstTotalIdx + 1}
-                        >
-                          TOTAL
-                        </td>
-                        {stockColumns.slice(stockFirstTotalIdx).map((col) => (
-                          <td
-                            key={col.key}
-                            className="px-4 py-3 text-right tabular-nums"
-                          >
-                            {stockTotals[col.key] !== undefined
-                              ? stockTotals[col.key]
-                              : ''}
-                          </td>
-                        ))}
-                      </tr>
-                    </tfoot>
-                  ) : null}
-                </table>
-              </div>
+              <StockReportList
+                rows={stockRows}
+                columns={previewData?.columns ?? []}
+                subtitle={previewData?.subtitle ?? 'Current stock balance'}
+                generatedOn={generatedOn}
+                printRef={printRef}
+              />
             )}
 
           </ReportCardShell>
@@ -965,149 +865,36 @@ export function ReportsPage() {
           <div className="h-4 w-56 max-w-full animate-pulse rounded bg-muted" />
           <ReportListSkeleton rows={5} />
         </section>
-      ) : showPreview && previewData && kind !== 'stock' ? (
-        <section ref={previewSectionRef} className="scroll-mt-2 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Eye className="size-4 shrink-0 text-primary" />
-              <span>
-                <span className="font-semibold text-foreground">
-                  {previewData.title} — Preview
-                </span>{' '}
-                · {previewData.subtitle} · {previewData.rows.length} record
-                {previewData.rows.length === 1 ? '' : 's'}
-              </span>
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="Hide preview"
-              title="Hide preview"
-              onClick={() => {
-                setPreviewData(null)
-                setPreviewCacheKey('')
-              }}
-              className="size-8 rounded-full"
-            >
-              <X className="size-4" />
-            </Button>
-          </div>
-
-          <div
-            ref={printRef}
-            className="rounded-2xl border border-border bg-card p-3.5 shadow-xs sm:p-5 print:border-none print:bg-white print:p-6 print:text-slate-900 print:shadow-none"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3 print:border-slate-200">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/logo.png"
-                  alt="Mac PO CRM"
-                  className="size-9 rounded-lg border border-border bg-white object-contain p-0.5"
-                />
-                <div>
-                  <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                    Mac PO CRM
-                  </p>
-                  <h2 className="text-base font-bold tracking-tight">
-                    {previewData.sheetTitle.toUpperCase()}
-                  </h2>
-                </div>
-              </div>
-              <div className="text-right text-xs text-muted-foreground">
-                <p>{previewData.subtitle}</p>
-                <p className="mt-0.5">Generated on {generatedOn}</p>
-              </div>
-            </div>
-
-            {previewData.rows.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                No records found for the selected filters.
-              </p>
-            ) : (
-              <div className="mt-4 max-h-[60dvh] overflow-auto rounded-xl border border-border print:max-h-none print:overflow-visible">
-                <table className="w-full border-collapse text-left text-sm print:text-xs">
-                  <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-muted print:[&_th]:bg-slate-100">
-                    <tr className="border-b border-border text-muted-foreground print:border-slate-200 print:text-slate-700">
-                      <th className="px-3 py-2.5 text-center text-[11px] font-semibold tracking-wider uppercase sm:px-4">
-                        Sl No
-                      </th>
-                      {previewColumns.map((col) => (
-                        <th
-                          key={col.key}
-                          className={cn(
-                            'px-3 py-2.5 text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase sm:px-4',
-                            col.align === 'center' && 'text-center',
-                            col.align === 'right' && 'text-right',
-                          )}
-                        >
-                          {col.header}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {previewData.rows.map((row, idx) => (
-                      <tr
-                        key={idx}
-                        className="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/40 print:border-slate-200 print:hover:bg-transparent"
-                      >
-                        <td className="px-3 py-2.5 text-center tabular-nums text-muted-foreground sm:px-4 print:text-slate-500">
-                          {idx + 1}
-                        </td>
-                        {previewColumns.map((col) => (
-                          <td
-                            key={col.key}
-                            className={cn(
-                              'px-3 py-2.5 whitespace-nowrap sm:px-4',
-                              col.align === 'center' && 'text-center',
-                              col.align === 'right' && 'text-right tabular-nums',
-                            )}
-                          >
-                            {formatReportCellValue(col.key, row[col.key])}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                  {previewFirstTotalIdx >= 0 ? (
-                    <tfoot>
-                      <tr className="border-t border-border bg-muted/55 font-semibold print:border-slate-300 print:bg-slate-50">
-                        <td
-                          className="px-3 py-2.5 text-right sm:px-4"
-                          colSpan={previewFirstTotalIdx + 1}
-                        >
-                          TOTAL
-                        </td>
-                        {previewColumns.slice(previewFirstTotalIdx).map((col) => (
-                          <td
-                            key={col.key}
-                            className="px-3 py-2.5 text-right tabular-nums sm:px-4"
-                          >
-                            {previewTotals[col.key] !== undefined
-                              ? previewTotals[col.key]
-                              : ''}
-                          </td>
-                        ))}
-                      </tr>
-                    </tfoot>
-                  ) : (
-                    <tfoot>
-                      <tr className="border-t border-border bg-muted/55 font-semibold print:border-slate-300 print:bg-slate-50">
-                        <td
-                          colSpan={previewColumns.length + 1}
-                          className="px-3 py-2.5 sm:px-4"
-                        >
-                          Total Records: {previewData.rows.length}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  )}
-                </table>
-              </div>
-            )}
-          </div>
-        </section>
+      ) : showPreview && previewData && kind === 'po' ? (
+        <PoReportList
+          data={previewData}
+          printRef={printRef}
+          sectionRef={previewSectionRef}
+          onHide={() => {
+            setPreviewData(null)
+            setPreviewCacheKey('')
+          }}
+        />
+      ) : showPreview && previewData && kind === 'dc' ? (
+        <DcReportList
+          data={previewData}
+          printRef={printRef}
+          sectionRef={previewSectionRef}
+          onHide={() => {
+            setPreviewData(null)
+            setPreviewCacheKey('')
+          }}
+        />
+      ) : showPreview && previewData && kind === 'stock-details' ? (
+        <StockDetailsReportList
+          data={previewData}
+          printRef={printRef}
+          sectionRef={previewSectionRef}
+          onHide={() => {
+            setPreviewData(null)
+            setPreviewCacheKey('')
+          }}
+        />
       ) : null}
     </div>
   )
