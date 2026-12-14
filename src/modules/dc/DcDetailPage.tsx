@@ -247,7 +247,7 @@ export function DcDetailPage() {
                         <TableHead className="w-16">Sl No</TableHead>
                         <TableHead>Product Name</TableHead>
                         <TableHead className="text-right">Quantity</TableHead>
-                        <TableHead>Status</TableHead>
+                        
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -263,9 +263,7 @@ export function DcDetailPage() {
                           <TableCell className="text-right font-semibold tabular-nums text-foreground">
                             {sub.dc_sub_qnty ?? 0}
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {sub.dc_sub_status || 'Pending'}
-                          </TableCell>
+                          
                         </TableRow>
                       ))}
                     </TableBody>

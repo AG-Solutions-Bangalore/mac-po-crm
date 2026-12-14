@@ -272,7 +272,7 @@ export function PoDetailPage() {
                         <TableHead className="text-right">
                           Received Qty
                         </TableHead>
-                        <TableHead>Status</TableHead>
+                        
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -310,9 +310,7 @@ export function PoDetailPage() {
                             <TableCell className="text-right font-semibold tabular-nums text-foreground">
                               {sub.po_sub_received_qnty ?? 0}
                             </TableCell>
-                            <TableCell className="text-xs text-muted-foreground">
-                              {sub.po_sub_status || 'Pending'}
-                            </TableCell>
+                          
                           </TableRow>
                         )
                       })}

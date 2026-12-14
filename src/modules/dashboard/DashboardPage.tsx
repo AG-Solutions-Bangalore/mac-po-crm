@@ -423,7 +423,7 @@ export function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
             <div>
               <CardTitle className="text-base font-semibold">
-                Purchase Orders Overview (graph1)
+                Purchase Orders Overview
               </CardTitle>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Yearly PO status volume by financial year
@@ -684,7 +684,7 @@ export function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
             <div>
               <CardTitle className="text-base font-semibold">
-                Delivery Challans Overview (graph2)
+                Delivery Challans Overview
               </CardTitle>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Yearly DC status volume by financial year

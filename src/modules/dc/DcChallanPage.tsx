@@ -182,9 +182,7 @@ export function DcChallanPage() {
               <p className="mt-0.5 text-slate-600">
                 Date: {formatDateDDMMYYYY(dc.dc_date)}
               </p>
-              <p className="mt-0.5 text-slate-600">
-                Status: {dc.dc_status || dc.status || 'Pending'}
-              </p>
+             
             </div>
           </div>
 
@@ -235,7 +233,7 @@ export function DcChallanPage() {
                   <th className="px-3 py-2 text-right font-semibold">
                     Quantity
                   </th>
-                  <th className="px-3 py-2 font-semibold">Status</th>
+                 
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -261,9 +259,7 @@ export function DcChallanPage() {
                       <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-900">
                         {sub.dc_sub_qnty ?? 0}
                       </td>
-                      <td className="px-3 py-2 text-slate-600">
-                        {sub.dc_sub_status || 'Pending'}
-                      </td>
+                      
                     </tr>
                   ))
                 )}
