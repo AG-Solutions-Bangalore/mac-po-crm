@@ -44,15 +44,6 @@ function formatPurchaseRate(value: unknown): string {
   })}`
 }
 
-function formatGst(value: unknown): string {
-  if (value === null || value === undefined || String(value).trim() === '') {
-    return '—'
-  }
-  const tax = Number(value)
-  if (!Number.isFinite(tax)) return `${String(value)}%`
-  return `${tax}%`
-}
-
 function formatWarranty(value: unknown): string {
   if (value === null || value === undefined || String(value).trim() === '') {
     return '—'
@@ -166,7 +157,6 @@ export function ProductListTable({
                   <TableHead>Brand</TableHead>
                   <TableHead>Service</TableHead>
                   <TableHead className="text-right">Warranty</TableHead>
-                  <TableHead className="text-right">GST %</TableHead>
                   <TableHead className="text-right">Purchase Rate</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
@@ -230,9 +220,6 @@ export function ProductListTable({
                       </TableCell>
                       <TableCell className="text-right text-sm tabular-nums text-muted-foreground">
                         {formatWarranty(product.product_warranty)}
-                      </TableCell>
-                      <TableCell className="text-right text-sm tabular-nums text-muted-foreground">
-                        {formatGst(product.product_tax)}
                       </TableCell>
                       <TableCell className="text-right text-sm font-medium tabular-nums text-foreground">
                         {formatPurchaseRate(product.product_purchase_price)}
