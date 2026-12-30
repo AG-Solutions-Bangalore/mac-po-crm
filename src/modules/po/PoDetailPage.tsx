@@ -29,14 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { PoItemsTable } from './components/PoItemsTable'
 import {
   getApiErrorMessage,
   getApiMessage,
@@ -92,7 +85,7 @@ export function PoDetailPage() {
         title={po?.po_ref || po?.po_no || (id ? `PO #${id}` : 'PO Details')}
         subtitle={
           po
-            ? `${po.vendor_name || 'Vendor'} · ${po.project_ref || 'Project'}`
+            ? `${po.vendor_name || 'Vendor'} Â· ${po.project_ref || 'Project'}`
             : 'Purchase order details and received items'
         }
         actions={
@@ -257,66 +250,7 @@ export function PoDetailPage() {
                   No items in this purchase order.
                 </div>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/50 hover:bg-muted/50">
-                        <TableHead className="w-16">Sl No</TableHead>
-                        <TableHead>Product Name</TableHead>
-                        <TableHead className="text-right">
-                          Summary Qty
-                        </TableHead>
-                        <TableHead className="text-center">Ordered</TableHead>
-                        <TableHead className="text-right">Order Qty</TableHead>
-                        <TableHead className="text-center">Received</TableHead>
-                        <TableHead className="text-right">
-                          Received Qty
-                        </TableHead>
-                        
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(po.subs ?? []).map((sub, idx) => {
-                        const isOrdered =
-                          sub.po_sub_isOrder === 1 ||
-                          sub.po_sub_isOrder === true ||
-                          String(sub.po_sub_isOrder) === '1'
-                        const isReceived =
-                          sub.po_sub_isReceived === 1 ||
-                          sub.po_sub_isReceived === true ||
-                          String(sub.po_sub_isReceived) === '1'
-
-                        return (
-                          <TableRow key={sub.id ?? idx}>
-                            <TableCell className="text-xs font-medium tabular-nums text-muted-foreground">
-                              {idx + 1}
-                            </TableCell>
-                            <TableCell className="font-medium text-foreground">
-                              {sub.product_name ||
-                                `Product #${sub.po_sub_product_id}`}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums text-muted-foreground">
-                              {sub.po_sub_qnty ?? '—'}
-                            </TableCell>
-                            <TableCell className="text-center text-xs font-medium">
-                              {isOrdered ? 'Yes' : 'No'}
-                            </TableCell>
-                            <TableCell className="text-right font-semibold tabular-nums text-foreground">
-                              {sub.po_sub_order_qnty ?? 0}
-                            </TableCell>
-                            <TableCell className="text-center text-xs font-medium">
-                              {isReceived ? 'Yes' : 'No'}
-                            </TableCell>
-                            <TableCell className="text-right font-semibold tabular-nums text-foreground">
-                              {sub.po_sub_received_qnty ?? 0}
-                            </TableCell>
-                          
-                          </TableRow>
-                        )
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
+                <PoItemsTable po={po} />
               )}
             </CardContent>
           </Card>

@@ -24,6 +24,7 @@ export const PO_QUERY_KEYS = {
   activeVendors: ['activeVendors'] as const,
   activeProducts: ['po', 'activeProducts'] as const,
   companyState: ['po', 'companyState'] as const,
+  companyDetails: ['po', 'companyDetails'] as const,
   cyears: ['panel-fetch-cyear'] as const,
 }
 
@@ -73,6 +74,15 @@ export function useCompanyStateQuery() {
   return useQuery({
     queryKey: PO_QUERY_KEYS.companyState,
     queryFn: poApi.getCompanyState,
+    staleTime: 1000 * 60 * 30,
+    refetchOnMount: false,
+  })
+}
+
+export function useCompanyDetailsQuery() {
+  return useQuery({
+    queryKey: PO_QUERY_KEYS.companyDetails,
+    queryFn: poApi.getCompanyDetails,
     staleTime: 1000 * 60 * 30,
     refetchOnMount: false,
   })

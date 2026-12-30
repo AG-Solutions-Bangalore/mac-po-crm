@@ -1,19 +1,31 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, FileDown, Loader2, Printer } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useReactToPrint } from 'react-to-print'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { formatDateDDMMYYYY } from '@/lib/date-format'
-import { generateReceiptPdf } from '@/lib/receipt-pdf'
-import { usePoDetailQuery } from './hooks/usePo'
+import {
+  buildPurchaseSlipModel,
+  formatSlipAmount,
+  formatSlipPercent,
+  generatePurchaseSlipPdf,
+} from '@/lib/purchase-slip-pdf'
+import { useCompanyDetailsQuery, usePoDetailQuery } from './hooks/usePo'
 
 export function PoPurchaseSlipPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const slipRef = useRef<HTMLDivElement>(null)
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false)
-  const { data: po, isLoading } = usePoDetailQuery(id ?? null)
+  const { data: po, isLoading: isPoLoading } = usePoDetailQuery(id ?? null)
+  const companyQuery = useCompanyDetailsQuery()
+
+  const slip = useMemo(
+    () => (po ? buildPurchaseSlipModel(po, companyQuery.data ?? null) : null),
+    [po, companyQuery.data],
+  )
+
+  const isLoading = isPoLoading || companyQuery.isLoading
 
   const handlePrint = useReactToPrint({
     contentRef: slipRef,
@@ -21,73 +33,14 @@ export function PoPurchaseSlipPage() {
     pageStyle: '@page { margin: 12mm; }',
   })
 
-  const orderedSubs = (po?.subs ?? []).filter(
-    (s) =>
-      s.po_sub_isOrder === 1 ||
-      s.po_sub_isOrder === true ||
-      String(s.po_sub_isOrder) === '1',
-  )
-
-  const totalOrderQty = orderedSubs.reduce(
-    (acc, item) => acc + (Number(item.po_sub_order_qnty) || 0),
-    0,
-  )
-
   const handleDownloadPdf = async () => {
-    if (!po || isGeneratingPdf) return
+    if (!slip || !po || isGeneratingPdf) return
     setIsGeneratingPdf(true)
     try {
-      await generateReceiptPdf({
-        fileNameBase: po.po_ref
-          ? `Purchase-Slip-${po.po_ref}`
-          : `Purchase-Slip-${po.id}`,
-        heading: 'PURCHASE SLIP',
-        reference: po.po_ref || po.po_no || `PO #${po.id}`,
-        dateLabel: `Date: ${formatDateDDMMYYYY(po.po_date)}`,
-        statusLabel: `Status: ${po.po_status || po.status || 'Pending'}`,
-        metaSections: [
-          {
-            title: 'Vendor Details',
-            lines: [
-              po.vendor_name || '—',
-              ...(po.vendor_contact_name
-                ? [
-                    `Contact: ${String(po.vendor_contact_name)}${po.vendor_contact_mobile ? ` (${String(po.vendor_contact_mobile)})` : ''}`,
-                  ]
-                : []),
-              ...(po.vendor_gst ? [`GST: ${String(po.vendor_gst)}`] : []),
-              ...(po.vendor_state ? [`State: ${String(po.vendor_state)}`] : []),
-            ],
-          },
-          {
-            title: 'Order Reference',
-            lines: [
-              `Project Ref: ${po.project_ref || '—'}`,
-              ...(po.year ? [`Financial Year: ${po.year}`] : []),
-              `Remarks: ${po.po_remarks || '—'}`,
-            ],
-          },
-        ],
-        columns: [
-          { header: 'Sl No', fraction: 0.08 },
-          { header: 'Product Name', fraction: 0.42 },
-          { header: 'Order Qty', align: 'right', fraction: 0.17 },
-          { header: 'Received Qty', align: 'right', fraction: 0.17 },
-          { header: 'Status', fraction: 0.16 },
-        ],
-        rows: orderedSubs.map((sub, idx) => [
-          idx + 1,
-          sub.product_name || `Product #${sub.po_sub_product_id}`,
-          sub.po_sub_order_qnty ?? 0,
-          sub.po_sub_received_qnty ?? 0,
-          sub.po_sub_status || 'Pending',
-        ]),
-        totalRow: {
-          label: 'Total Ordered Quantity',
-          spanColumns: 2,
-          cells: { 2: totalOrderQty },
-        },
-      })
+      await generatePurchaseSlipPdf(
+        slip,
+        po.po_ref ? `Purchase-Slip-${po.po_ref}` : `Purchase-Slip-${po.id}`,
+      )
     } catch {
       toast.error('Failed to download purchase slip PDF. Please try again.')
     } finally {
@@ -95,7 +48,7 @@ export function PoPurchaseSlipPage() {
     }
   }
 
-  const actionsDisabled = isLoading || !po || isGeneratingPdf
+  const actionsDisabled = isLoading || !slip || isGeneratingPdf
 
   return (
     <div className="space-y-5">
@@ -158,151 +111,346 @@ export function PoPurchaseSlipPage() {
           <Loader2 className="size-4 animate-spin text-primary" />
           Loading purchase slip...
         </div>
-      ) : !po ? (
+      ) : !slip ? (
         <div className="py-16 text-center text-sm text-muted-foreground">
           Purchase order details could not be loaded.
         </div>
       ) : (
         <div
           ref={slipRef}
-          className="rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xs print:border-none print:p-8 print:shadow-none sm:p-6"
+          className="mx-auto w-full max-w-[860px] rounded-xl border border-slate-400 bg-white text-[11px] leading-5 text-slate-800 shadow-xs print:max-w-none print:rounded-none print:shadow-none"
         >
-          {/* Slip Header */}
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-            <div className="flex items-center gap-3">
+          {/* Header */}
+          <div className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5">
+            <div className="flex items-start gap-3">
               <img
                 src="/logo.png"
-                alt="Mac PO CRM"
-                className="size-10 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
+                alt="Company logo"
+                className="h-14 w-auto max-w-[120px] shrink-0 object-contain"
               />
-              <div>
-                <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                  Mac PO CRM
+              <div className="min-w-0">
+                <p className="text-sm font-bold tracking-tight text-slate-900">
+                  {slip.company.name}
                 </p>
-                <h2 className="mt-0.5 text-xl font-bold tracking-tight text-slate-900">
-                  PURCHASE SLIP
-                </h2>
+                {slip.company.address ? (
+                  <p className="mt-0.5 max-w-[360px] text-[11px] leading-4.5 whitespace-pre-line text-slate-600">
+                    {slip.company.address}
+                  </p>
+                ) : null}
+                {slip.company.gstin ? (
+                  <p className="mt-0.5 font-bold text-slate-900">
+                    GSTIN {slip.company.gstin}
+                  </p>
+                ) : null}
               </div>
             </div>
-            <div className="text-right text-xs">
-              <p className="font-semibold text-slate-900">
-                {po.po_ref || po.po_no || `PO #${po.id}`}
-              </p>
-              <p className="mt-0.5 text-slate-600">
-                Date: {formatDateDDMMYYYY(po.po_date)}
-              </p>
-             
+            <h2 className="ml-auto text-right font-serif text-2xl leading-tight font-bold tracking-wide text-slate-900 uppercase sm:text-3xl">
+              Purchase
+              <br />
+              Order
+            </h2>
+          </div>
+
+          {/* PO meta */}
+          <div className="grid grid-cols-1 border-t border-slate-400 sm:grid-cols-[1.4fr_1fr]">
+            <div className="space-y-1 px-4 py-3 sm:border-r sm:border-slate-400">
+              <div className="grid grid-cols-[128px_1fr] gap-2">
+                <span className="font-semibold text-slate-700">
+                  Purchase Order#
+                </span>
+                <span className="font-semibold text-slate-900">
+                  : {slip.poNumber}
+                </span>
+              </div>
+              <div className="grid grid-cols-[128px_1fr] gap-2">
+                <span className="font-semibold text-slate-700">Date</span>
+                <span className="font-semibold text-slate-900">
+                  : {slip.poDate}
+                </span>
+              </div>
+              <div className="grid grid-cols-[128px_1fr] gap-2">
+                <span className="font-semibold text-slate-700">Ref#</span>
+                <span className="font-semibold text-slate-900">
+                  : {slip.refNumber}
+                </span>
+              </div>
+            </div>
+            <div className="border-t border-slate-400 px-4 py-3 sm:border-t-0 sm:border-l sm:border-slate-400">
+              <div className="grid grid-cols-[110px_1fr] gap-2">
+                <span className="font-semibold text-slate-700">
+                  Place Of Supply
+                </span>
+                <span className="font-semibold text-slate-900">
+                  : {slip.placeOfSupply}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Vendor & Project Meta */}
-          <div className="mt-4 grid gap-4 text-xs sm:grid-cols-2">
-            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-              <p className="font-semibold tracking-wide text-slate-500 uppercase">
-                Vendor Details
-              </p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">
-                {po.vendor_name || '—'}
-              </p>
-              {po.vendor_contact_name ? (
-                <p className="mt-0.5 text-slate-600">
-                  Contact: {String(po.vendor_contact_name)}
-                  {po.vendor_contact_mobile
-                    ? ` (${String(po.vendor_contact_mobile)})`
-                    : ''}
+          {/* Vendor address / Deliver To */}
+          <div className="grid grid-cols-1 border-t border-slate-400 sm:grid-cols-2">
+            <div className="sm:border-r sm:border-slate-400">
+              <div className="border-b border-slate-400 px-4 py-1.5 text-[11px] font-bold tracking-wide text-slate-900 uppercase">
+                Vendor Address
+              </div>
+              <div className="space-y-0.5 px-4 py-2.5">
+                <p className="font-semibold text-slate-900">
+                  {slip.vendor.name}
                 </p>
-              ) : null}
-              {po.vendor_gst ? (
-                <p className="mt-0.5 text-slate-600">
-                  GST: {String(po.vendor_gst)}
-                </p>
-              ) : null}
-              {po.vendor_state ? (
-                <p className="mt-0.5 text-slate-600">
-                  State: {String(po.vendor_state)}
-                </p>
-              ) : null}
+                {slip.vendor.address ? (
+                  <p className="whitespace-pre-line text-slate-700">
+                    {slip.vendor.address}
+                  </p>
+                ) : null}
+                {slip.vendor.contact ? (
+                  <p className="text-slate-700">Contact: {slip.vendor.contact}</p>
+                ) : null}
+                {slip.vendor.gstin ? (
+                  <p className="font-bold text-slate-900">
+                    GSTIN {slip.vendor.gstin}
+                  </p>
+                ) : null}
+              </div>
             </div>
-
-            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-              <p className="font-semibold tracking-wide text-slate-500 uppercase">
-                Order Reference
-              </p>
-              <p className="mt-1 text-sm font-semibold text-slate-900">
-                Project Ref: {po.project_ref || '—'}
-              </p>
-              {po.year ? (
-                <p className="mt-0.5 text-slate-600">
-                  Financial Year: {po.year}
+            <div className="border-t border-slate-400 sm:border-t-0 sm:border-l sm:border-slate-400">
+              <div className="border-b border-slate-400 px-4 py-1.5 text-[11px] font-bold tracking-wide text-slate-900 uppercase">
+                Deliver To
+              </div>
+              <div className="space-y-0.5 px-4 py-2.5">
+                <p className="font-semibold text-slate-900">
+                  {slip.deliverTo.name}
                 </p>
-              ) : null}
-              <p className="mt-1 text-slate-600">
-                Remarks: {po.po_remarks || '—'}
-              </p>
+                {slip.deliverTo.address ? (
+                  <p className="whitespace-pre-line text-slate-700">
+                    {slip.deliverTo.address}
+                  </p>
+                ) : null}
+                {slip.deliverTo.gstin ? (
+                  <p className="font-bold text-slate-900">
+                    GSTIN {slip.deliverTo.gstin}
+                  </p>
+                ) : null}
+              </div>
             </div>
           </div>
 
-          {/* Items Table */}
-          <div className="mt-5 overflow-x-auto rounded-lg border border-slate-200">
-            <table className="w-full border-collapse text-left text-xs">
+          {/* Items table */}
+          <div className="overflow-x-auto border-t border-slate-400">
+            <table className="w-full min-w-[640px] border-collapse text-[11px]">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-100 text-slate-700">
-                  <th className="px-3 py-2 font-semibold">Sl No</th>
-                  <th className="px-3 py-2 font-semibold">Product Name</th>
-                  <th className="px-3 py-2 text-right font-semibold">
-                    Order Qty
+                <tr className="bg-slate-50 text-slate-900">
+                  <th
+                    rowSpan={2}
+                    className="w-8 border-r border-b border-slate-400 px-2 py-1.5 text-center font-bold"
+                  >
+                    #
                   </th>
-                  <th className="px-3 py-2 text-right font-semibold">
-                    Received Qty
+                  <th
+                    rowSpan={2}
+                    className="border-r border-b border-slate-400 px-2 py-1.5 text-left font-bold"
+                  >
+                    Item &amp; Description
                   </th>
-                 
+                  <th
+                    rowSpan={2}
+                    className="w-20 border-r border-b border-slate-400 px-2 py-1.5 text-left font-bold"
+                  >
+                    HSN/SAC
+                  </th>
+                  <th
+                    rowSpan={2}
+                    className="w-16 border-r border-b border-slate-400 px-2 py-1.5 text-right font-bold"
+                  >
+                    Qty
+                  </th>
+                  <th
+                    rowSpan={2}
+                    className="w-24 border-r border-b border-slate-400 px-2 py-1.5 text-right font-bold"
+                  >
+                    Rate
+                  </th>
+                  {slip.isInterState ? (
+                    <th
+                      colSpan={2}
+                      className="border-r border-b border-slate-400 px-2 py-1 text-center font-bold"
+                    >
+                      IGST
+                    </th>
+                  ) : (
+                    <>
+                      <th
+                        colSpan={2}
+                        className="border-r border-b border-slate-400 px-2 py-1 text-center font-bold"
+                      >
+                        CGST
+                      </th>
+                      <th
+                        colSpan={2}
+                        className="border-r border-b border-slate-400 px-2 py-1 text-center font-bold"
+                      >
+                        SGST
+                      </th>
+                    </>
+                  )}
+                  <th
+                    rowSpan={2}
+                    className="w-24 border-b border-slate-400 px-2 py-1.5 text-right font-bold"
+                  >
+                    Amount
+                  </th>
+                </tr>
+                <tr className="bg-slate-50 text-slate-900">
+                  {slip.isInterState ? (
+                    <>
+                      <th className="w-16 border-r border-b border-slate-400 px-2 py-1 text-right font-bold">
+                        %
+                      </th>
+                      <th className="w-20 border-r border-b border-slate-400 px-2 py-1 text-right font-bold">
+                        Amt
+                      </th>
+                    </>
+                  ) : (
+                    <>
+                      <th className="w-14 border-r border-b border-slate-400 px-2 py-1 text-right font-bold">
+                        %
+                      </th>
+                      <th className="w-20 border-r border-b border-slate-400 px-2 py-1 text-right font-bold">
+                        Amt
+                      </th>
+                      <th className="w-14 border-r border-b border-slate-400 px-2 py-1 text-right font-bold">
+                        %
+                      </th>
+                      <th className="w-20 border-r border-b border-slate-400 px-2 py-1 text-right font-bold">
+                        Amt
+                      </th>
+                    </>
+                  )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
-                {orderedSubs.length === 0 ? (
+              <tbody>
+                {slip.items.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={5}
-                      className="px-3 py-6 text-center text-slate-500"
+                      colSpan={slip.isInterState ? 8 : 10}
+                      className="border-b border-slate-400 px-3 py-6 text-center text-slate-500"
                     >
                       No ordered items found.
                     </td>
                   </tr>
                 ) : (
-                  orderedSubs.map((sub, idx) => (
-                    <tr key={sub.id ?? idx}>
-                      <td className="px-3 py-2 tabular-nums text-slate-600">
-                        {idx + 1}
+                  slip.items.map((item) => (
+                    <tr key={item.key} className="align-top">
+                      <td className="border-r border-b border-slate-400 px-2 py-2 text-center tabular-nums text-slate-600">
+                        {item.index}
                       </td>
-                      <td className="px-3 py-2 font-medium whitespace-nowrap text-slate-900">
-                        {sub.product_name ||
-                          `Product #${sub.po_sub_product_id}`}
+                      <td className="border-r border-b border-slate-400 px-2 py-2">
+                        <p className="font-medium text-slate-900">
+                          {item.name}
+                        </p>
+                        {item.meta ? (
+                          <p className="text-[10px] text-slate-500">
+                            {item.meta}
+                          </p>
+                        ) : null}
+                        {item.remark ? (
+                          <p className="text-[10px] text-slate-500">
+                            Remark: {item.remark}
+                          </p>
+                        ) : null}
                       </td>
-                      <td className="px-3 py-2 text-right font-semibold tabular-nums text-slate-900">
-                        {sub.po_sub_order_qnty ?? 0}
+                      <td className="border-r border-b border-slate-400 px-2 py-2 text-slate-700">
+                        {item.hsnSac}
                       </td>
-                      <td className="px-3 py-2 text-right tabular-nums text-slate-700">
-                        {sub.po_sub_received_qnty ?? 0}
+                      <td className="border-r border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-700">
+                        {item.qtyDisplay}
                       </td>
-                     
+                      <td className="border-r border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-700">
+                        {formatSlipAmount(item.rate)}
+                      </td>
+                      {slip.isInterState ? (
+                        <>
+                          <td className="border-r border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-700">
+                            {formatSlipPercent(item.igstRate)}%
+                          </td>
+                          <td className="border-r border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-700">
+                            {formatSlipAmount(item.igstAmount)}
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          <td className="border-r border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-700">
+                            {formatSlipPercent(item.cgstRate)}%
+                          </td>
+                          <td className="border-r border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-700">
+                            {formatSlipAmount(item.cgstAmount)}
+                          </td>
+                          <td className="border-r border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-700">
+                            {formatSlipPercent(item.sgstRate)}%
+                          </td>
+                          <td className="border-r border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-700">
+                            {formatSlipAmount(item.sgstAmount)}
+                          </td>
+                        </>
+                      )}
+                      <td className="border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-900">
+                        {formatSlipAmount(item.amount)}
+                      </td>
                     </tr>
                   ))
                 )}
               </tbody>
-              {orderedSubs.length > 0 ? (
-                <tfoot>
-                  <tr className="border-t border-slate-300 bg-slate-50 font-semibold text-slate-900">
-                    <td colSpan={2} className="px-3 py-2 text-right">
-                      Total Ordered Quantity
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
-                      {totalOrderQty}
-                    </td>
-                    <td colSpan={2} />
-                  </tr>
-                </tfoot>
-              ) : null}
             </table>
+          </div>
+
+          {/* Totals */}
+          <div className="flex">
+            <div className="hidden flex-1 sm:block" />
+            <div className="w-full px-4 py-3 sm:w-1/2 sm:border-l sm:border-slate-400">
+              <div className="space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-slate-700">Sub Total</span>
+                  <span className="tabular-nums text-slate-900">
+                    {formatSlipAmount(slip.subTotal)}
+                  </span>
+                </div>
+                {slip.isInterState ? (
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="text-slate-700">{slip.igstLabel}</span>
+                    <span className="tabular-nums text-slate-900">
+                      {formatSlipAmount(slip.igstTotal)}
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-700">{slip.cgstLabel}</span>
+                      <span className="tabular-nums text-slate-900">
+                        {formatSlipAmount(slip.cgstTotal)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-700">{slip.sgstLabel}</span>
+                      <span className="tabular-nums text-slate-900">
+                        {formatSlipAmount(slip.sgstTotal)}
+                      </span>
+                    </div>
+                  </>
+                )}
+                <div className="flex items-center justify-between gap-4 border-t border-slate-300 pt-1.5 text-sm font-bold">
+                  <span>Total</span>
+                  <span className="tabular-nums">
+                    ₹{formatSlipAmount(slip.grandTotal)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Signature */}
+          <div className="flex justify-end px-4 pt-10 pb-4 sm:px-8">
+            <div className="w-52 border-t border-slate-400 pt-1 text-center text-[11px] text-slate-500">
+              Authorised Signature
+            </div>
           </div>
         </div>
       )}

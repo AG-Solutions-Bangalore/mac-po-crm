@@ -37,6 +37,28 @@ export interface CyearOption {
   cyear: string
 }
 
+export interface CompanyDetails {
+  id?: number | string
+  company_name?: string | null
+  company_email?: string | null
+  company_short?: string | null
+  company_gst?: string | null
+  company_pan_no?: string | null
+  company_mobile_no?: string | null
+  company_state?: string | null
+  company_address?: string | null
+  company_website?: string | null
+  company_logo?: string | null
+  [key: string]: unknown
+}
+
+export interface PoProjectSummary {
+  id?: number | string
+  buyer_name?: string | null
+  property_name?: string | null
+  [key: string]: unknown
+}
+
 export interface PoRecord {
   id: number | string
   year?: string | null
@@ -49,6 +71,10 @@ export interface PoRecord {
   vendor_id?: number | string | null
   vendor_name?: string | null
   vendor_state?: string | null
+  vendor_address?: string | null
+  vendor_gst?: string | null
+  vendor_contact_name?: string | null
+  vendor_contact_mobile?: string | null
   po_remarks?: string | null
   quotation_ref?: string | null
   project_name?: string | null
@@ -56,6 +82,7 @@ export interface PoRecord {
   total_amount?: string | number | null
   po_status?: string | null
   status?: string | null
+  project?: PoProjectSummary | null
   subs?: PoSubRecord[]
   [key: string]: unknown
 }

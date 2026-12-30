@@ -1,6 +1,7 @@
 import { apiClient } from '@/lib/api-client'
 import type {
   ActiveVendorOption,
+  CompanyDetails,
   CreatePoPayload,
   CyearOption,
   PaginatedPoResponse,
@@ -110,6 +111,16 @@ export const poApi = {
   getActiveProducts: async (): Promise<PoProductCatalogItem[]> => {
     const res = await apiClient.get('/activeProducts')
     return extractArray<PoProductCatalogItem>(res.data, ['data', 'products'])
+  },
+
+  getCompanyDetails: async (): Promise<CompanyDetails | null> => {
+    const res = await apiClient.get('/panel-check-status')
+    const payload = res.data as Record<string, unknown> | null
+    const company = payload?.company_detils ?? payload?.company_details
+    if (company && typeof company === 'object') {
+      return company as CompanyDetails
+    }
+    return null
   },
 
   getCompanyState: async (): Promise<string | null> => {

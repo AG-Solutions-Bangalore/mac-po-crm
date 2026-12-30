@@ -9,6 +9,7 @@ export {
 export {
   PO_QUERY_KEYS,
   useActiveVendorsQuery,
+  useCompanyDetailsQuery,
   useCyearsQuery,
   usePoListQuery,
   usePoDetailQuery,
@@ -19,3 +20,4 @@ export {
   useUpdatePoReceivedMutation,
   usePoHistoryQuery,
 } from './hooks/usePo'
+export { PoItemsTable } from './components/PoItemsTable'
