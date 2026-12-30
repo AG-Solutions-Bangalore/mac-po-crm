@@ -5,6 +5,7 @@ import type {
   CyearOption,
   PaginatedPoResponse,
   PoHistoryRecord,
+  PoProductCatalogItem,
   PoQueryParams,
   PoRecord,
   PoStatus,
@@ -104,6 +105,22 @@ export const poApi = {
   getActiveVendors: async (): Promise<ActiveVendorOption[]> => {
     const res = await apiClient.get('/activeVendors')
     return extractArray<ActiveVendorOption>(res.data, ['data', 'vendors'])
+  },
+
+  getActiveProducts: async (): Promise<PoProductCatalogItem[]> => {
+    const res = await apiClient.get('/activeProducts')
+    return extractArray<PoProductCatalogItem>(res.data, ['data', 'products'])
+  },
+
+  getCompanyState: async (): Promise<string | null> => {
+    const res = await apiClient.get('/panel-check-status')
+    const payload = res.data as Record<string, unknown> | null
+    const company = payload?.company_detils ?? payload?.company_details
+    if (company && typeof company === 'object') {
+      const state = (company as Record<string, unknown>).company_state
+      if (typeof state === 'string' && state.trim()) return state.trim()
+    }
+    return null
   },
 
   getCyears: async (): Promise<CyearOption[]> => {

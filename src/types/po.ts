@@ -6,6 +6,14 @@ export interface ActiveVendorOption {
   vendor_state?: string | null
 }
 
+export interface PoProductCatalogItem {
+  id: number | string
+  product_name: string
+  product_module?: string | null
+  product_tax?: number | string | null
+  product_purchase_price?: number | string | null
+}
+
 export interface PoSubRecord {
   id?: number | string
   po_sub_product_id: number | string
@@ -15,6 +23,12 @@ export interface PoSubRecord {
   po_sub_order_qnty: number | string
   po_sub_isReceived?: 0 | 1 | boolean | null
   po_sub_received_qnty?: number | string | null
+  po_sub_cgst?: number | string | null
+  po_sub_sgst?: number | string | null
+  po_sub_igst?: number | string | null
+  po_sub_purchase_rate?: number | string | null
+  po_sub_purchase_amount?: number | string | null
+  po_sub_remarks?: string | null
   po_sub_status?: string | null
   [key: string]: unknown
 }
@@ -34,6 +48,7 @@ export interface PoRecord {
   po_vendor_id?: number | string | null
   vendor_id?: number | string | null
   vendor_name?: string | null
+  vendor_state?: string | null
   po_remarks?: string | null
   quotation_ref?: string | null
   project_name?: string | null
@@ -68,6 +83,12 @@ export interface CreatePoSubPayload {
   po_sub_qnty: number
   po_sub_isOrder: 0 | 1
   po_sub_order_qnty: number
+  po_sub_cgst: number
+  po_sub_sgst: number
+  po_sub_igst: number
+  po_sub_purchase_rate: number
+  po_sub_purchase_amount: number
+  po_sub_remarks: string
 }
 
 export interface CreatePoPayload {
