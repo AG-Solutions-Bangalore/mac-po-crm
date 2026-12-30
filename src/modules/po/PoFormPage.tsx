@@ -45,16 +45,23 @@ import {
 import { getTodayISODate, isFutureDate, isValidISODate, isWholeNumberQty } from '@/lib/validation'
 import { useProjectSummaryQuery } from '@/modules/projects'
 import type { ProjectSubItem } from '@/types/project'
-import type { PoRecord, PoStatus } from '@/types/po'
+import type {
+  CreatePoSubPayload,
+  PoProductCatalogItem,
+  PoRecord,
+  PoStatus,
+} from '@/types/po'
 import {
   areAllOrderQuantitiesReceived,
   normalizePoStatus,
 } from './api/poApi'
 import {
   useActiveVendorsQuery,
+  useCompanyStateQuery,
   useCreatePoMutation,
   useDeletePoSubMutation,
   usePoDetailQuery,
+  usePoProductsQuery,
   useUpdatePoMutation,
 } from './hooks/usePo'
 
@@ -79,6 +86,73 @@ interface SubRowForm {
   po_sub_isOrder: boolean
   po_sub_order_qnty: string
   po_sub_status: string
+  saved_cgst: number
+  saved_sgst: number
+  saved_igst: number
+  /** null = not overridden, use the product's default purchase price. */
+  po_sub_purchase_rate: string | null
+  po_sub_remarks: string
+}
+
+interface GstSplit {
+  cgst: number
+  sgst: number
+  igst: number
+}
+
+function roundToTwo(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100
+}
+
+function computeGstSplit(
+  taxRate: number,
+  vendorState: string,
+  companyState: string,
+): GstSplit {
+  const gst = Number.isFinite(taxRate) && taxRate > 0 ? taxRate : 0
+  const vendor = vendorState.trim().toLowerCase()
+  const company = companyState.trim().toLowerCase()
+
+  if (vendor && company && vendor === company) {
+    const half = roundToTwo(gst / 2)
+    return { cgst: half, sgst: half, igst: 0 }
+  }
+  return { cgst: 0, sgst: 0, igst: gst }
+}
+
+function formatPercent(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0'
+  return Number.isInteger(value) ? String(value) : String(roundToTwo(value))
+}
+
+function formatAmount(value: number): string {
+  return value.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
+
+function getRowPurchaseRate(
+  row: SubRowForm,
+  product?: PoProductCatalogItem,
+): string {
+  if (row.po_sub_purchase_rate !== null) return row.po_sub_purchase_rate
+  const raw = product?.product_purchase_price
+  if (raw === null || raw === undefined || String(raw).trim() === '') return ''
+  const rate = Number(raw)
+  return Number.isFinite(rate) ? String(rate) : ''
+}
+
+function getRowPurchaseAmount(
+  row: SubRowForm,
+  product?: PoProductCatalogItem,
+): number {
+  if (!row.po_sub_isOrder) return 0
+  const rate = Number(getRowPurchaseRate(row, product))
+  const qty = Number(row.po_sub_order_qnty)
+  if (!Number.isFinite(rate) || rate <= 0) return 0
+  if (!Number.isFinite(qty) || qty <= 0) return 0
+  return roundToTwo(rate * qty)
 }
 
 function getTodayIso(): string {
@@ -97,6 +171,11 @@ function buildRowsFromSummary(items: SummaryProductState[]): SubRowForm[] {
     po_sub_isOrder: false,
     po_sub_order_qnty: '0',
     po_sub_status: 'Pending',
+    saved_cgst: 0,
+    saved_sgst: 0,
+    saved_igst: 0,
+    po_sub_purchase_rate: null,
+    po_sub_remarks: '',
   }))
 }
 
@@ -143,6 +222,16 @@ function buildRowsFromPo(po: PoRecord): SubRowForm[] {
       po_sub_isOrder: isOrder,
       po_sub_order_qnty: String(sub.po_sub_order_qnty ?? 0),
       po_sub_status: sub.po_sub_status || 'Pending',
+      saved_cgst: Number(sub.po_sub_cgst) || 0,
+      saved_sgst: Number(sub.po_sub_sgst) || 0,
+      saved_igst: Number(sub.po_sub_igst) || 0,
+      po_sub_purchase_rate:
+        sub.po_sub_purchase_rate !== undefined &&
+        sub.po_sub_purchase_rate !== null &&
+        String(sub.po_sub_purchase_rate).trim() !== ''
+          ? String(sub.po_sub_purchase_rate)
+          : null,
+      po_sub_remarks: sub.po_sub_remarks ?? '',
     }
   })
 }
@@ -152,6 +241,7 @@ interface PoFormInnerProps {
   poId?: string
   initialDate: string
   initialVendorId: string
+  initialVendorState: string
   initialRemarks: string
   initialStatus: PoStatus
   projectRef: string
@@ -165,6 +255,7 @@ function PoFormInner({
   poId,
   initialDate,
   initialVendorId,
+  initialVendorState,
   initialRemarks,
   initialStatus,
   projectRef,
@@ -182,6 +273,10 @@ function PoFormInner({
 
   const { data: vendors = [], isLoading: vendorsLoading } =
     useActiveVendorsQuery()
+  const { data: products = [], isLoading: productsLoading } =
+    usePoProductsQuery()
+  const companyStateQuery = useCompanyStateQuery()
+  const companyState = companyStateQuery.data ?? ''
   const createMutation = useCreatePoMutation()
   const updateMutation = useUpdatePoMutation()
   const deleteSubMutation = useDeletePoSubMutation()
@@ -197,7 +292,52 @@ function PoFormInner({
     [vendors],
   )
 
+  const productsById = useMemo(() => {
+    const map = new Map<string, PoProductCatalogItem>()
+    for (const product of products) {
+      map.set(String(product.id), product)
+    }
+    return map
+  }, [products])
+
+  const selectedVendor = vendors.find((v) => String(v.id) === vendorId)
+  const vendorState = selectedVendor?.vendor_state || initialVendorState
+
+  const isCatalogLoading = productsLoading || companyStateQuery.isLoading
   const isSubmitting = createMutation.isPending || updateMutation.isPending
+
+  const resolveRowGst = (row: SubRowForm): GstSplit => {
+    const product = productsById.get(String(row.po_sub_product_id))
+    if (!product) {
+      return {
+        cgst: row.saved_cgst,
+        sgst: row.saved_sgst,
+        igst: row.saved_igst,
+      }
+    }
+    return computeGstSplit(
+      Number(product.product_tax) || 0,
+      vendorState,
+      companyState,
+    )
+  }
+
+  const buildSubPayload = (row: SubRowForm): CreatePoSubPayload => {
+    const product = productsById.get(String(row.po_sub_product_id))
+    const gst = resolveRowGst(row)
+    return {
+      po_sub_product_id: row.po_sub_product_id,
+      po_sub_qnty: row.po_sub_qnty,
+      po_sub_isOrder: row.po_sub_isOrder ? 1 : 0,
+      po_sub_order_qnty: Number(row.po_sub_order_qnty) || 0,
+      po_sub_cgst: gst.cgst,
+      po_sub_sgst: gst.sgst,
+      po_sub_igst: gst.igst,
+      po_sub_purchase_rate: Number(getRowPurchaseRate(row, product)) || 0,
+      po_sub_purchase_amount: getRowPurchaseAmount(row, product),
+      po_sub_remarks: row.po_sub_remarks.trim(),
+    }
+  }
 
   const updateRow = (key: string, patch: Partial<SubRowForm>) => {
     setSubs((prev) =>
@@ -229,6 +369,10 @@ function PoFormInner({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (isSubmitting) return
+    if (isCatalogLoading) {
+      toast.error('Product details are still loading. Please try again.')
+      return
+    }
 
     if (!poDate.trim()) {
       toast.error('PO date is required.')
@@ -289,6 +433,16 @@ function PoFormInner({
         )
         return
       }
+
+      const product = productsById.get(String(row.po_sub_product_id))
+      const rateValue = getRowPurchaseRate(row, product)
+      if (row.po_sub_isOrder && rateValue.trim() !== '') {
+        const rate = Number(rateValue)
+        if (!Number.isFinite(rate) || rate < 0) {
+          toast.error(`Enter a valid purchase rate for ${row.product_name}.`)
+          return
+        }
+      }
     }
 
     try {
@@ -302,12 +456,7 @@ function PoFormInner({
             po_status: poStatus,
             subs: subs.map((row) => ({
               ...(row.id !== undefined ? { id: row.id } : {}),
-              po_sub_product_id: row.po_sub_product_id,
-              po_sub_qnty: row.po_sub_qnty,
-              po_sub_isOrder: row.po_sub_isOrder ? 1 : 0,
-              po_sub_order_qnty: row.po_sub_isOrder
-                ? Number(row.po_sub_order_qnty) || 0
-                : Number(row.po_sub_order_qnty) || 0,
+              ...buildSubPayload(row),
               po_sub_status: row.po_sub_status,
             })),
           },
@@ -325,12 +474,7 @@ function PoFormInner({
           project_ref_rev: projectRefRev,
           po_vendor_id: vendorId,
           po_remarks: remarks.trim(),
-          subs: subs.map((row) => ({
-            po_sub_product_id: row.po_sub_product_id,
-            po_sub_qnty: row.po_sub_qnty,
-            po_sub_isOrder: row.po_sub_isOrder ? 1 : 0,
-            po_sub_order_qnty: Number(row.po_sub_order_qnty) || 0,
-          })),
+          subs: subs.map((row) => buildSubPayload(row)),
         })
         if (!isApiSuccess(res)) {
           toast.error(getApiMessage(res, 'Failed to create PO.'))
@@ -439,7 +583,8 @@ function PoFormInner({
               Order Items ({subs.length})
             </CardTitle>
             <CardDescription>
-              Check the items to order and enter the order quantity
+              Check the items to order, enter the order quantity, and review
+              GST and purchase details
             </CardDescription>
           </CardHeader>
 
@@ -460,6 +605,14 @@ function PoFormInner({
                         Summary Qty
                       </TableHead>
                       <TableHead className="w-32 sm:w-40">Order Qty</TableHead>
+                      <TableHead className="w-20 text-right">CGST %</TableHead>
+                      <TableHead className="w-20 text-right">SGST %</TableHead>
+                      <TableHead className="w-20 text-right">IGST %</TableHead>
+                      <TableHead className="w-32">Purchase Rate</TableHead>
+                      <TableHead className="w-32 text-right">
+                        Purchase Amount
+                      </TableHead>
+                      <TableHead className="w-44">Remarks</TableHead>
                       {isEdit ? (
                         <>
                           <TableHead className="w-32">Sub Status</TableHead>
@@ -471,70 +624,123 @@ function PoFormInner({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {subs.map((row) => (
-                      <TableRow key={row.key}>
-                        <TableCell className="text-center">
-                          <div className="flex justify-center">
-                            <Checkbox
-                              checked={row.po_sub_isOrder}
-                              onCheckedChange={(checked) =>
+                    {subs.map((row) => {
+                      const product = productsById.get(
+                        String(row.po_sub_product_id),
+                      )
+                      const gst = resolveRowGst(row)
+                      const purchaseRate = getRowPurchaseRate(row, product)
+                      const purchaseAmount = getRowPurchaseAmount(row, product)
+
+                      return (
+                        <TableRow key={row.key}>
+                          <TableCell className="text-center">
+                            <div className="flex justify-center">
+                              <Checkbox
+                                checked={row.po_sub_isOrder}
+                                onCheckedChange={(checked) =>
+                                  updateRow(row.key, {
+                                    po_sub_isOrder: Boolean(checked),
+                                    po_sub_order_qnty: checked
+                                      ? row.po_sub_order_qnty === '0'
+                                        ? String(row.po_sub_qnty)
+                                        : row.po_sub_order_qnty
+                                      : '0',
+                                  })
+                                }
+                                aria-label={`Order ${row.product_name}`}
+                              />
+                            </div>
+                          </TableCell>
+                          <TableCell className="font-medium text-foreground">
+                            {row.product_name}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums text-muted-foreground">
+                            {row.po_sub_qnty}
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              min={0}
+                              step="1"
+                              value={row.po_sub_order_qnty}
+                              onChange={(e) =>
                                 updateRow(row.key, {
-                                  po_sub_isOrder: Boolean(checked),
-                                  po_sub_order_qnty: checked
-                                    ? row.po_sub_order_qnty === '0'
-                                      ? String(row.po_sub_qnty)
-                                      : row.po_sub_order_qnty
-                                    : '0',
+                                  po_sub_order_qnty: e.target.value,
                                 })
                               }
-                              aria-label={`Order ${row.product_name}`}
+                              disabled={!row.po_sub_isOrder}
+                              className="h-9 w-24 tabular-nums sm:w-32"
                             />
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-medium text-foreground">
-                          {row.product_name}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums text-muted-foreground">
-                          {row.po_sub_qnty}
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            inputMode="numeric"
-                            pattern="[0-9]*"
-                            min={0}
-                            step="1"
-                            value={row.po_sub_order_qnty}
-                            onChange={(e) =>
-                              updateRow(row.key, {
-                                po_sub_order_qnty: e.target.value,
-                              })
-                            }
-                            disabled={!row.po_sub_isOrder}
-                            className="h-9 w-24 tabular-nums sm:w-32"
-                          />
-                        </TableCell>
-                        {isEdit ? (
-                          <>
-                            <TableCell className="text-xs text-muted-foreground">
-                              {row.po_sub_status || 'Pending'}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => setDeleteTarget(row)}
-                                className="text-destructive hover:text-destructive"
-                                aria-label={`Delete ${row.product_name}`}
-                              >
-                                <Trash2 className="size-4" />
-                              </Button>
-                            </TableCell>
-                          </>
-                        ) : null}
-                      </TableRow>
-                    ))}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums text-muted-foreground">
+                            {formatPercent(gst.cgst)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums text-muted-foreground">
+                            {formatPercent(gst.sgst)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums text-muted-foreground">
+                            {formatPercent(gst.igst)}
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              inputMode="decimal"
+                              min={0}
+                              step="any"
+                              value={purchaseRate}
+                              onChange={(e) =>
+                                updateRow(row.key, {
+                                  po_sub_purchase_rate: e.target.value,
+                                })
+                              }
+                              placeholder="0"
+                              className="h-9 w-24 tabular-nums sm:w-28"
+                              aria-label={`Purchase rate for ${row.product_name}`}
+                            />
+                          </TableCell>
+                          <TableCell className="text-right font-medium tabular-nums text-foreground">
+                            {formatAmount(purchaseAmount)}
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="text"
+                              value={row.po_sub_remarks}
+                              onChange={(e) =>
+                                updateRow(row.key, {
+                                  po_sub_remarks: e.target.value,
+                                })
+                              }
+                              placeholder="Remarks"
+                              maxLength={255}
+                              className="h-9 w-36 sm:w-40"
+                              aria-label={`Remarks for ${row.product_name}`}
+                            />
+                          </TableCell>
+                          {isEdit ? (
+                            <>
+                              <TableCell className="text-xs text-muted-foreground">
+                                {row.po_sub_status || 'Pending'}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => setDeleteTarget(row)}
+                                  className="text-destructive hover:text-destructive"
+                                  aria-label={`Delete ${row.product_name}`}
+                                >
+                                  <Trash2 className="size-4" />
+                                </Button>
+                              </TableCell>
+                            </>
+                          ) : null}
+                        </TableRow>
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
@@ -676,6 +882,7 @@ export function PoFormPage() {
               ? String(po?.po_vendor_id ?? po?.vendor_id ?? '')
               : ''
           }
+          initialVendorState={isEdit ? po?.vendor_state ?? '' : ''}
           initialRemarks={isEdit ? po?.po_remarks ?? '' : ''}
           initialStatus={
             isEdit

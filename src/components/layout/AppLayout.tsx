@@ -62,6 +62,12 @@ const NAV_ITEMS = [
     prefetch: () => import('@/modules/vendors/VendorsPage'),
   },
   {
+    label: 'Products',
+    to: '/products',
+    icon: Package,
+    prefetch: () => import('@/modules/products/ProductsPage'),
+  },
+  {
     label: 'Projects',
     to: '/projects',
     icon: FolderKanban,

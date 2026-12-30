@@ -28,6 +28,11 @@ const VendorsPage = lazy(() =>
     default: m.VendorsPage,
   })),
 )
+const ProductsPage = lazy(() =>
+  import('@/modules/products/ProductsPage').then((m) => ({
+    default: m.ProductsPage,
+  })),
+)
 const ProjectsPage = lazy(() =>
   import('@/modules/projects/ProjectsPage').then((m) => ({
     default: m.ProjectsPage,
@@ -152,6 +157,7 @@ export function App() {
                       />
                       <Route path="dashboard" element={<DashboardPage />} />
                       <Route path="vendors" element={<VendorsPage />} />
+                      <Route path="products" element={<ProductsPage />} />
                       <Route path="projects" element={<ProjectsPage />} />
                       <Route
                         path="projects/:id"

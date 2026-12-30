@@ -1,10 +1,12 @@
 import { apiClient } from '@/lib/api-client'
 import type {
   ActiveVendorOption,
+  CompanyDetails,
   CreatePoPayload,
   CyearOption,
   PaginatedPoResponse,
   PoHistoryRecord,
+  PoProductCatalogItem,
   PoQueryParams,
   PoRecord,
   PoStatus,
@@ -104,6 +106,32 @@ export const poApi = {
   getActiveVendors: async (): Promise<ActiveVendorOption[]> => {
     const res = await apiClient.get('/activeVendors')
     return extractArray<ActiveVendorOption>(res.data, ['data', 'vendors'])
+  },
+
+  getActiveProducts: async (): Promise<PoProductCatalogItem[]> => {
+    const res = await apiClient.get('/activeProducts')
+    return extractArray<PoProductCatalogItem>(res.data, ['data', 'products'])
+  },
+
+  getCompanyDetails: async (): Promise<CompanyDetails | null> => {
+    const res = await apiClient.get('/panel-check-status')
+    const payload = res.data as Record<string, unknown> | null
+    const company = payload?.company_detils ?? payload?.company_details
+    if (company && typeof company === 'object') {
+      return company as CompanyDetails
+    }
+    return null
+  },
+
+  getCompanyState: async (): Promise<string | null> => {
+    const res = await apiClient.get('/panel-check-status')
+    const payload = res.data as Record<string, unknown> | null
+    const company = payload?.company_detils ?? payload?.company_details
+    if (company && typeof company === 'object') {
+      const state = (company as Record<string, unknown>).company_state
+      if (typeof state === 'string' && state.trim()) return state.trim()
+    }
+    return null
   },
 
   getCyears: async (): Promise<CyearOption[]> => {
