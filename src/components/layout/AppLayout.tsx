@@ -1,28 +1,3 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  BarChart3,
-  Building2,
-  ChevronDown,
-  ClipboardList,
-  FolderKanban,
-  KeyRound,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Package,
-  Plus,
-  Search,
-  Truck,
-  Warehouse,
-  X,
-} from 'lucide-react'
-import {
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -47,6 +22,30 @@ import {
 import { ThemeToggle } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ChangePasswordDialog, useAuth } from '@/modules/auth'
+import {
+  BarChart3,
+  Building2,
+  ChevronDown,
+  ClipboardList,
+  FolderKanban,
+  KeyRound,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Package,
+  Search,
+  Truck,
+  Warehouse,
+  X
+} from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 
 const NAV_ITEMS = [
   {
@@ -461,23 +460,9 @@ export function AppLayout() {
               </PopoverContent>
             </Popover>
 
-            <div className="my-0.5 h-px w-6 bg-border/70" />
+          
 
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    onClick={() => navigate('/po/create')}
-                    aria-label="Create Purchase Order"
-                    className="flex size-10 items-center justify-center rounded-full bg-brand-soft text-primary ring-1 ring-primary/15 transition-all duration-200 hover:scale-105 hover:bg-primary hover:text-primary-foreground"
-                  >
-                    <Plus className="size-[18px]" />
-                  </button>
-                }
-              />
-              <TooltipContent side="right">Create Purchase Order</TooltipContent>
-            </Tooltip>
+          
           </div>
 
           <div className="apple-glass flex flex-col items-center gap-2 rounded-full p-2">
