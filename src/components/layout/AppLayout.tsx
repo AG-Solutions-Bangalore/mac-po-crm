@@ -1,28 +1,3 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import {
-  BarChart3,
-  Building2,
-  ChevronDown,
-  ClipboardList,
-  FolderKanban,
-  KeyRound,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Package,
-  Plus,
-  Search,
-  Truck,
-  Warehouse,
-  X,
-} from 'lucide-react'
-import {
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -47,6 +22,30 @@ import {
 import { ThemeToggle } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { ChangePasswordDialog, useAuth } from '@/modules/auth'
+import {
+  BarChart3,
+  Building2,
+  ChevronDown,
+  ClipboardList,
+  FolderKanban,
+  KeyRound,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Package,
+  Search,
+  Truck,
+  Warehouse,
+  X
+} from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import {
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 
 const NAV_ITEMS = [
   {
