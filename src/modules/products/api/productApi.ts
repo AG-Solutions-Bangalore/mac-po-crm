@@ -4,6 +4,7 @@ import type {
   ProductImageUrl,
   ProductRecord,
   ProductsQueryParams,
+  UpdateProductPayload,
 } from '@/types/product'
 
 function getImageUrls(payload: unknown): ProductImageUrl[] {
@@ -76,5 +77,13 @@ export const productApi = {
 
     const res = await apiClient.get('/product', { params: query, signal })
     return extractPaginatedProducts(res.data)
+  },
+
+  updateProduct: async (
+    id: string | number,
+    payload: UpdateProductPayload,
+  ) => {
+    const res = await apiClient.put(`/product/${id}`, payload)
+    return res.data
   },
 }

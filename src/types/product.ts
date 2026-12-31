@@ -23,6 +23,19 @@ export interface ProductImageUrl {
   image_url?: string | null
 }
 
+export interface UpdateProductPayload {
+  service_id: number | string
+  category_id: number | string
+  brand_id: number | string
+  product_module: string | null
+  product_name: string
+  product_warranty: string | number | null
+  product_price: string | number | null
+  product_purchase_price: string | number | null
+  product_tax: string | number | null
+  product_status: string
+}
+
 export interface ProductsQueryParams {
   page?: number
   per_page?: number
