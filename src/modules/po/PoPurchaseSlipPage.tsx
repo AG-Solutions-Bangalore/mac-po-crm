@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react'
+import { /* Fragment, */ useMemo, useState } from 'react'
 import { ArrowLeft, FileDown, Loader2, Printer } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import {
   buildPurchaseSlipModel,
   formatSlipAmount,
-  formatSlipPercent,
+  // formatSlipPercent,
   generatePurchaseSlipPdf,
 } from '@/lib/purchase-slip-pdf'
 import { useCompanyDetailsQuery, usePoDetailQuery, usePoProductsQuery } from './hooks/usePo'
@@ -292,7 +292,7 @@ export function PoPurchaseSlipPage() {
                   >
                     Rate
                   </th>
-                  {['CGST', 'SGST', 'IGST'].map((tax) => (
+                  {/* {['CGST', 'SGST', 'IGST'].map((tax) => (
                     <th
                       key={tax}
                       colSpan={2}
@@ -300,7 +300,7 @@ export function PoPurchaseSlipPage() {
                     >
                       {tax}
                     </th>
-                  ))}
+                  ))} */}
                   <th
                     rowSpan={2}
                     className="w-24 border-b border-slate-400 px-2 py-2 text-right font-bold"
@@ -308,20 +308,20 @@ export function PoPurchaseSlipPage() {
                     Amount
                   </th>
                 </tr>
-                <tr className="bg-slate-100 text-slate-900">
+                {/* <tr className="bg-slate-100 text-slate-900">
                   {['CGST', 'SGST', 'IGST'].map((tax) => (
                     <Fragment key={tax}>
                       <th className="w-11 border-r border-b border-slate-400 px-1 py-1 text-center font-bold">%</th>
                       <th className="w-14 border-r border-b border-slate-400 px-1 py-1 text-center font-bold">Amt</th>
                     </Fragment>
                   ))}
-                </tr>
+                </tr> */}
               </thead>
               <tbody>
                 {slip.items.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={12}
+                      colSpan={6 /* 12 with CGST, SGST, IGST columns */}
                       className="border-b border-slate-400 px-3 py-6 text-center text-slate-500"
                     >
                       No ordered items found.
@@ -357,7 +357,7 @@ export function PoPurchaseSlipPage() {
                       <td className="border-r border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-700">
                         {formatSlipAmount(item.rate)}
                       </td>
-                      {[
+                      {/* {[
                         ['CGST', item.cgstRate, item.cgstAmount],
                         ['SGST', item.sgstRate, item.sgstAmount],
                         ['IGST', item.igstRate, item.igstAmount],
@@ -370,7 +370,7 @@ export function PoPurchaseSlipPage() {
                             {formatSlipAmount(Number(amount))}
                           </td>
                         </Fragment>
-                      ))}
+                      ))} */}
                       <td className="border-b border-slate-400 px-2 py-2 text-right tabular-nums text-slate-900">
                         {formatSlipAmount(item.amount)}
                       </td>
