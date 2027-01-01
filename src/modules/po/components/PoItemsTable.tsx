@@ -51,7 +51,7 @@ export function PoItemsTable({ po }: { po: PoRecord }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {(po.subs ?? []).map((sub, idx) => {
+            {lines.map((sub, idx) => {
               const isOrdered = orderedLine(sub)
               const isReceived =
                 sub.po_sub_isReceived === 1 ||
