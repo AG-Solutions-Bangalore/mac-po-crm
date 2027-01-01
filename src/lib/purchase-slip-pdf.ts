@@ -50,6 +50,10 @@ export interface PurchaseSlipModel {
   isInterState: boolean
   items: PurchaseSlipItem[]
   subTotal: number
+  discountRate: number
+  discountAmount: number
+  discountLabel: string
+  taxableAmount: number
   cgstTotal: number
   sgstTotal: number
   igstTotal: number
@@ -166,6 +170,13 @@ export function buildPurchaseSlipModel(
     })
   }
 
+  const rawDiscountRate = toNumber(po.po_vendor_discount)
+  const discountRate = rawDiscountRate > 0 ? Math.min(rawDiscountRate, 100) : 0
+  const discountLabel =
+    discountRate > 0
+      ? `Discount (${formatSlipPercent(discountRate)}%)`
+      : 'Discount'
+
   const productsById = new Map(products.map((product) => [String(product.id), product]))
   const items: PurchaseSlipItem[] = orderedSubs.map((sub, idx) => {
     const qty = toNumber(sub.po_sub_order_qnty)
@@ -173,6 +184,8 @@ export function buildPurchaseSlipModel(
     const amount = hasValue(sub.po_sub_purchase_amount)
       ? roundTwo(toNumber(sub.po_sub_purchase_amount))
       : roundTwo(rate * qty)
+    const taxableLineAmount =
+      discountRate > 0 ? roundTwo(amount * (1 - discountRate / 100)) : amount
 
     const product = productsById.get(String(sub.po_sub_product_id))
     const hasSavedTax = [sub.po_sub_cgst, sub.po_sub_sgst, sub.po_sub_igst].some(hasValue)
@@ -182,9 +195,9 @@ export function buildPurchaseSlipModel(
     const cgstRate = hasSavedTax ? toNumber(sub.po_sub_cgst) : isInterState ? 0 : gst / 2
     const sgstRate = hasSavedTax ? toNumber(sub.po_sub_sgst) : isInterState ? 0 : gst / 2
     const igstRate = hasSavedTax ? toNumber(sub.po_sub_igst) : isInterState ? gst : 0
-    const cgstAmount = roundTwo((amount * cgstRate) / 100)
-    const sgstAmount = roundTwo((amount * sgstRate) / 100)
-    const igstAmount = roundTwo((amount * igstRate) / 100)
+    const cgstAmount = roundTwo((taxableLineAmount * cgstRate) / 100)
+    const sgstAmount = roundTwo((taxableLineAmount * sgstRate) / 100)
+    const igstAmount = roundTwo((taxableLineAmount * igstRate) / 100)
 
     const brand = String(sub.product_brand_name ?? '').trim()
     const moduleName = String(sub.product_module ?? '').trim()
@@ -215,6 +228,9 @@ export function buildPurchaseSlipModel(
   })
 
   const subTotal = roundTwo(items.reduce((acc, item) => acc + item.amount, 0))
+  const discountAmount =
+    discountRate > 0 ? roundTwo((subTotal * discountRate) / 100) : 0
+  const taxableAmount = roundTwo(subTotal - discountAmount)
   const cgstTotal = roundTwo(
     items.reduce((acc, item) => acc + item.cgstAmount, 0),
   )
@@ -224,7 +240,7 @@ export function buildPurchaseSlipModel(
   const igstTotal = roundTwo(
     items.reduce((acc, item) => acc + item.igstAmount, 0),
   )
-  const grandTotal = roundTwo(subTotal + cgstTotal + sgstTotal + igstTotal)
+  const grandTotal = roundTwo(taxableAmount + cgstTotal + sgstTotal + igstTotal)
 
   const companyName = String(company?.company_name ?? '').trim() || 'Mac PO CRM'
   const companyAddress = String(company?.company_address ?? '').trim()
@@ -267,6 +283,10 @@ export function buildPurchaseSlipModel(
     isInterState,
     items,
     subTotal,
+    discountRate,
+    discountAmount,
+    discountLabel,
+    taxableAmount,
     cgstTotal,
     sgstTotal,
     igstTotal,
@@ -704,8 +724,9 @@ export async function generatePurchaseSlipPdf(
 
   // ── Items table ──────────────────────────────────────────────────────
   y = addressBottom
-  const taxNames = ['CGST', 'SGST', 'IGST']
-  const widths = [8, 44, 17, 12, 18, 10, 13, 10, 13, 10, 13, 22]
+  // const taxNames = ['CGST', 'SGST', 'IGST']
+  // const widths = [8, 44, 17, 12, 18, 10, 13, 10, 13, 10, 13, 22]
+  const widths = [8, 101, 20, 14, 21, 26]
   const positions: number[] = [CONTENT_X]
   let positionX = CONTENT_X
   widths.forEach((width) => {
@@ -713,7 +734,8 @@ export async function generatePurchaseSlipPdf(
     positions.push(positionX)
   })
 
-  const tableHeaderHeight = 13
+  // const tableHeaderHeight = 13
+  const tableHeaderHeight = 10
 
   const drawTableHeader = (topY: number): number => {
     const bottomY = topY + tableHeaderHeight
@@ -722,13 +744,14 @@ export async function generatePurchaseSlipPdf(
     doc.setFillColor(...BAND)
     doc.rect(CONTENT_X, topY, CONTENT_WIDTH, tableHeaderHeight, 'F')
 
-    for (const idx of [1, 2, 3, 4, 5, 7, 9, 11]) {
+    // for (const idx of [1, 2, 3, 4, 5, 7, 9, 11]) {
+    for (const idx of [1, 2, 3, 4, 5]) {
       drawVLine(positions[idx], topY, bottomY, 0.3)
     }
-    drawHLine(positions[5], positions[11], midHeaderY, 0.25, INNER_BORDER)
+    // drawHLine(positions[5], positions[11], midHeaderY, 0.25, INNER_BORDER)
     const fullBaseline = midHeaderY + 1.0
-    const groupBaseline = topY + 4.25
-    const subBaseline = topY + 10.35
+    // const groupBaseline = topY + 4.25
+    // const subBaseline = topY + 10.35
 
     setFont('bold', 8.2, INK)
     doc.text('#', (positions[0] + positions[1]) / 2, fullBaseline, {
@@ -744,16 +767,16 @@ export async function generatePurchaseSlipPdf(
     doc.text('Qty', positions[4] - 2.5, fullBaseline, { align: 'right' })
     doc.text('Rate', positions[5] - 2.5, fullBaseline, { align: 'right' })
 
-    taxNames.forEach((name, i) => {
-      const start = 5 + i * 2
-      const left = positions[start]
-      const middle = positions[start + 1]
-      const right = positions[start + 2]
-      drawVLine(middle, midHeaderY, bottomY, 0.25)
-      doc.text(name, (left + right) / 2, groupBaseline, { align: 'center' })
-      doc.text('%', (left + middle) / 2, subBaseline, { align: 'center' })
-      doc.text('Amt', (middle + right) / 2, subBaseline, { align: 'center' })
-    })
+    // taxNames.forEach((name, i) => {
+    //   const start = 5 + i * 2
+    //   const left = positions[start]
+    //   const middle = positions[start + 1]
+    //   const right = positions[start + 2]
+    //   drawVLine(middle, midHeaderY, bottomY, 0.25)
+    //   doc.text(name, (left + right) / 2, groupBaseline, { align: 'center' })
+    //   doc.text('%', (left + middle) / 2, subBaseline, { align: 'center' })
+    //   doc.text('Amt', (middle + right) / 2, subBaseline, { align: 'center' })
+    // })
     doc.text('Amount', RIGHT - 2.5, fullBaseline, { align: 'right' })
     drawHLine(CONTENT_X, RIGHT, bottomY, 0.3)
 
@@ -903,9 +926,9 @@ export async function generatePurchaseSlipPdf(
     )
 
     const cells = [
-      formatSlipPercent(item.cgstRate) + '%', formatSlipAmount(item.cgstAmount),
-      formatSlipPercent(item.sgstRate) + '%', formatSlipAmount(item.sgstAmount),
-      formatSlipPercent(item.igstRate) + '%', formatSlipAmount(item.igstAmount),
+      // formatSlipPercent(item.cgstRate) + '%', formatSlipAmount(item.cgstAmount),
+      // formatSlipPercent(item.sgstRate) + '%', formatSlipAmount(item.sgstAmount),
+      // formatSlipPercent(item.igstRate) + '%', formatSlipAmount(item.igstAmount),
       formatSlipAmount(item.amount),
     ]
     cells.forEach((value, i) => {
@@ -913,7 +936,8 @@ export async function generatePurchaseSlipPdf(
       drawFittedText(value, positions[col + 1] - 1.2, firstBaseline, {
         style: 'normal',
         size: numberSize,
-        color: col === 11 ? INK : TEXT,
+        // color: col === 11 ? INK : TEXT,
+        color: col === 5 ? INK : TEXT,
         align: 'right',
         maxWidth: widths[col] - 2.4,
       })
@@ -934,6 +958,20 @@ export async function generatePurchaseSlipPdf(
   // ── Summary inside the table grid (right side) ───────────────────────
   const summaryRows = [
     { label: 'Sub Total', value: formatSlipAmount(model.subTotal), bold: false },
+    ...(model.discountRate > 0
+      ? [
+          {
+            label: model.discountLabel,
+            value: `-${formatSlipAmount(model.discountAmount)}`,
+            bold: false,
+          },
+          {
+            label: 'Taxable Amount',
+            value: formatSlipAmount(model.taxableAmount),
+            bold: false,
+          },
+        ]
+      : []),
     { label: model.cgstLabel, value: formatSlipAmount(model.cgstTotal), bold: false },
     { label: model.sgstLabel, value: formatSlipAmount(model.sgstTotal), bold: false },
     { label: model.igstLabel, value: formatSlipAmount(model.igstTotal), bold: false },

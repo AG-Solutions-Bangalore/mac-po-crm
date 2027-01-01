@@ -30,6 +30,7 @@ import {
   GSTIN_REGEX as GST_REGEX,
   INDIAN_MOBILE_REGEX as MOBILE_REGEX,
   hasValidTextLength,
+  isWholeNumberQty,
   normalizeIndianMobile as normalizeMobile,
 } from '@/lib/validation'
 import type { VendorRecord } from '@/types/vendor'
@@ -52,6 +53,8 @@ interface VendorFormState {
   vendor_gst: string
   vendor_address: string
   vendor_state: string
+  vendor_discount: string
+  vendor_due_days: string
   vendor_contact_name: string
   vendor_contact_mobile: string
   vendor_contact_alternate_mobile: string
@@ -63,6 +66,8 @@ const EMPTY_FORM: VendorFormState = {
   vendor_gst: '',
   vendor_address: '',
   vendor_state: '',
+  vendor_discount: '',
+  vendor_due_days: '',
   vendor_contact_name: '',
   vendor_contact_mobile: '',
   vendor_contact_alternate_mobile: '',
@@ -82,8 +87,14 @@ function sanitizeMobileInput(value: string): string {
   return hasPlus ? `+${digits}` : digits
 }
 
+function sanitizeNumberInput(value: string): string {
+  return value.replace(/\D/g, '')
+}
+
 type ValidatedVendorField =
   | 'vendor_gst'
+  | 'vendor_discount'
+  | 'vendor_due_days'
   | 'vendor_contact_mobile'
   | 'vendor_contact_alternate_mobile'
 
@@ -95,6 +106,26 @@ function validateVendorField(
     const gst = value.trim().toUpperCase().replace(/\s+/g, '')
     if (gst && !GST_REGEX.test(gst)) {
       return 'Enter a valid GST number (15 characters, e.g. 27ABCDE1234F1Z5).'
+    }
+    return undefined
+  }
+
+  if (field === 'vendor_discount') {
+    const raw = value.trim()
+    if (!raw) return undefined
+    if (!isWholeNumberQty(raw)) {
+      return 'Discount percentage must be a whole number.'
+    }
+    if (Number(raw) > 100) {
+      return 'Discount percentage cannot exceed 100.'
+    }
+    return undefined
+  }
+
+  if (field === 'vendor_due_days') {
+    const raw = value.trim()
+    if (raw && !isWholeNumberQty(raw)) {
+      return 'Due days must contain numbers only.'
     }
     return undefined
   }
@@ -121,6 +152,14 @@ function toFormState(vendor?: VendorRecord | null): VendorFormState {
     vendor_gst: vendor.vendor_gst ?? '',
     vendor_address: vendor.vendor_address ?? '',
     vendor_state: vendor.vendor_state ?? '',
+    vendor_discount:
+      vendor.vendor_discount !== null && vendor.vendor_discount !== undefined
+        ? String(vendor.vendor_discount)
+        : '',
+    vendor_due_days:
+      vendor.vendor_due_days !== null && vendor.vendor_due_days !== undefined
+        ? String(vendor.vendor_due_days)
+        : '',
     vendor_contact_name: vendor.vendor_contact_name ?? '',
     vendor_contact_mobile: vendor.vendor_contact_mobile ?? '',
     vendor_contact_alternate_mobile:
@@ -216,6 +255,14 @@ export function VendorFormDialog({
     }
     const fieldErrors: Partial<Record<ValidatedVendorField, string>> = {
       vendor_gst: validateVendorField('vendor_gst', form.vendor_gst),
+      vendor_discount: validateVendorField(
+        'vendor_discount',
+        form.vendor_discount,
+      ),
+      vendor_due_days: validateVendorField(
+        'vendor_due_days',
+        form.vendor_due_days,
+      ),
       vendor_contact_mobile: validateVendorField(
         'vendor_contact_mobile',
         form.vendor_contact_mobile,
@@ -228,6 +275,8 @@ export function VendorFormDialog({
     setErrors(fieldErrors)
     setTouched({
       vendor_gst: true,
+      vendor_discount: true,
+      vendor_due_days: true,
       vendor_contact_mobile: true,
       vendor_contact_alternate_mobile: true,
     })
@@ -259,6 +308,8 @@ export function VendorFormDialog({
       vendor_gst,
       vendor_address: form.vendor_address.trim(),
       vendor_state,
+      vendor_discount: form.vendor_discount.trim() || '0',
+      vendor_due_days: form.vendor_due_days.trim() || '0',
       vendor_contact_name: form.vendor_contact_name.trim(),
       vendor_contact_mobile,
       vendor_contact_alternate_mobile,
@@ -373,6 +424,72 @@ export function VendorFormDialog({
                   emptyText="No states found"
                   disabled={statesLoading}
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="vendor_discount">Discount (%)</Label>
+                <Input
+                  id="vendor_discount"
+                  type="text"
+                  inputMode="numeric"
+                  value={form.vendor_discount}
+                  onChange={(e) =>
+                    handleValidatedFieldChange(
+                      'vendor_discount',
+                      sanitizeNumberInput(e.target.value),
+                    )
+                  }
+                  onBlur={() => handleValidatedFieldBlur('vendor_discount')}
+                  placeholder="0"
+                  aria-invalid={Boolean(errors.vendor_discount)}
+                  aria-describedby={
+                    errors.vendor_discount ? 'vendor_discount-error' : undefined
+                  }
+                  className={
+                    errors.vendor_discount ? 'border-destructive' : undefined
+                  }
+                />
+                {errors.vendor_discount ? (
+                  <p
+                    id="vendor_discount-error"
+                    className="text-xs text-destructive"
+                  >
+                    {errors.vendor_discount}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="vendor_due_days">Due Days</Label>
+                <Input
+                  id="vendor_due_days"
+                  type="text"
+                  inputMode="numeric"
+                  value={form.vendor_due_days}
+                  onChange={(e) =>
+                    handleValidatedFieldChange(
+                      'vendor_due_days',
+                      sanitizeNumberInput(e.target.value),
+                    )
+                  }
+                  onBlur={() => handleValidatedFieldBlur('vendor_due_days')}
+                  placeholder="0"
+                  aria-invalid={Boolean(errors.vendor_due_days)}
+                  aria-describedby={
+                    errors.vendor_due_days ? 'vendor_due_days-error' : undefined
+                  }
+                  className={
+                    errors.vendor_due_days ? 'border-destructive' : undefined
+                  }
+                />
+                {errors.vendor_due_days ? (
+                  <p
+                    id="vendor_due_days-error"
+                    className="text-xs text-destructive"
+                  >
+                    {errors.vendor_due_days}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">

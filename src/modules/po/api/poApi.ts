@@ -1,16 +1,22 @@
 import { apiClient } from '@/lib/api-client'
 import type {
   ActiveVendorOption,
+  BillPaymentStatus,
+  BillQueryParams,
   CompanyDetails,
   CreatePoPayload,
   CyearOption,
+  PaginatedBillResponse,
   PaginatedPoResponse,
+  PoBillRecord,
   PoHistoryRecord,
   PoProductCatalogItem,
   PoQueryParams,
   PoRecord,
   PoStatus,
   PoSubRecord,
+  UpdateBillPayload,
+  UpdateBillStatusPayload,
   UpdatePoPayload,
   UpdatePoReceivedPayload,
   UpdatePoStatusPayload,
@@ -78,6 +84,42 @@ export function normalizePoStatus(status: unknown): PoStatus {
   if (normalized === 'received') return 'Received'
   if (normalized === 'cancel' || normalized === 'cancelled') return 'Cancel'
   return 'Pending'
+}
+
+export function normalizeBillPaymentStatus(status: unknown): BillPaymentStatus {
+  const normalized = String(status ?? '').trim().toLowerCase()
+  if (normalized === 'paid') return 'Paid'
+  if (normalized === 'cancel' || normalized === 'cancelled') return 'Cancel'
+  return 'Pending'
+}
+
+function extractPaginatedBills(payload: unknown): PaginatedBillResponse {
+  const root =
+    payload && typeof payload === 'object'
+      ? (payload as Record<string, unknown>)
+      : {}
+  const paginator =
+    root.data && typeof root.data === 'object' && !Array.isArray(root.data)
+      ? (root.data as Record<string, unknown>)
+      : root
+
+  const items = extractArray<PoBillRecord>(payload, ['data', 'bills', 'bill'])
+  const total = Number(paginator.total ?? items.length)
+  const currentPage = Number(paginator.current_page ?? 1)
+  const lastPage = Number(paginator.last_page ?? 1)
+  const perPage = Number(paginator.per_page ?? (items.length || 10))
+  const from = Number(paginator.from ?? (items.length > 0 ? 1 : 0))
+  const to = Number(paginator.to ?? items.length)
+
+  return {
+    items,
+    currentPage,
+    lastPage,
+    perPage,
+    total,
+    from,
+    to,
+  }
 }
 
 export function areAllOrderQuantitiesReceived(
@@ -196,5 +238,49 @@ export const poApi = {
   getPoHistory: async (poRef: string): Promise<PoHistoryRecord[]> => {
     const res = await apiClient.post('/getPOHistory', { po_ref: poRef })
     return extractArray<PoHistoryRecord>(res.data, ['data', 'history'])
+  },
+
+  getBills: async (
+    params: BillQueryParams = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedBillResponse> => {
+    const query: Record<string, string | number> = {}
+    if (params.page) query.page = params.page
+    if (params.per_page) query.per_page = params.per_page
+    if (params.search?.trim()) query.search = params.search.trim()
+    if (
+      params.p_po_bill_payment_status &&
+      params.p_po_bill_payment_status !== 'all'
+    ) {
+      query.p_po_bill_payment_status = params.p_po_bill_payment_status
+    }
+    const res = await apiClient.get('/bill', { params: query, signal })
+    return extractPaginatedBills(res.data)
+  },
+
+  getBillById: async (
+    id: string | number,
+    signal?: AbortSignal,
+  ): Promise<PoBillRecord | null> => {
+    const res = await apiClient.get(`/bill/${id}`, { signal })
+    return extractItem<PoBillRecord>(res.data)
+  },
+
+  updateBill: async (id: string | number, payload: UpdateBillPayload) => {
+    const res = await apiClient.put(`/bill/${id}`, payload)
+    return res.data
+  },
+
+  deleteBill: async (id: string | number) => {
+    const res = await apiClient.delete(`/bill/${id}`)
+    return res.data
+  },
+
+  updateBillStatus: async (
+    id: string | number,
+    payload: UpdateBillStatusPayload,
+  ) => {
+    const res = await apiClient.patch(`/bills/${id}/status`, payload)
+    return res.data
   },
 }

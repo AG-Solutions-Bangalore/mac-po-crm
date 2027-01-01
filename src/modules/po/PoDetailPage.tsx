@@ -54,6 +54,12 @@ export function PoDetailPage() {
   const po = poQuery.data
 
   const currentStatus = normalizePoStatus(po?.po_status ?? po?.status)
+  const orderedSubs = (po?.subs ?? []).filter(
+    (s) =>
+      s.po_sub_isOrder === 1 ||
+      s.po_sub_isOrder === true ||
+      String(s.po_sub_isOrder) === '1',
+  )
   const canMarkReceived = areAllOrderQuantitiesReceived(po?.subs ?? [])
 
   const handleStatusChange = async (nextStatus: PoStatus) => {
@@ -239,15 +245,15 @@ export function PoDetailPage() {
               </CardDescription>
               <CardAction>
                 <span className="rounded-md bg-muted px-2.5 py-1 text-xs font-medium tabular-nums text-muted-foreground">
-                  {(po.subs ?? []).length} items
+                  {orderedSubs.length} items
                 </span>
               </CardAction>
             </CardHeader>
 
             <CardContent>
-              {(po.subs ?? []).length === 0 ? (
+              {orderedSubs.length === 0 ? (
                 <div className="py-10 text-center text-sm text-muted-foreground">
-                  No items in this purchase order.
+                  No ordered items in this purchase order.
                 </div>
               ) : (
                 <PoItemsTable po={po} />

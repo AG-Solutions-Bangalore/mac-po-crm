@@ -9,8 +9,11 @@ import { DC_QUERY_KEYS } from '@/modules/dc/hooks/useDc'
 import { DASHBOARD_QUERY_KEYS } from '@/modules/dashboard/hooks/useDashboard'
 import { PROJECT_QUERY_KEYS } from '@/modules/projects/hooks/useProjects'
 import type {
+  BillQueryParams,
   CreatePoPayload,
   PoQueryParams,
+  UpdateBillPayload,
+  UpdateBillStatusPayload,
   UpdatePoPayload,
   UpdatePoReceivedPayload,
   UpdatePoStatusPayload,
@@ -26,6 +29,9 @@ export const PO_QUERY_KEYS = {
   companyState: ['po', 'companyState'] as const,
   companyDetails: ['po', 'companyDetails'] as const,
   cyears: ['panel-fetch-cyear'] as const,
+  bills: ['po', 'bills'] as const,
+  billList: (params: BillQueryParams) => ['po', 'bills', 'list', params] as const,
+  billDetail: (id: string | number) => ['po', 'bills', 'detail', String(id)] as const,
 }
 
 /**
@@ -186,5 +192,77 @@ export function usePoHistoryQuery(poRef: string | null, enabled = false) {
     queryKey: ['po', 'history', poRef ?? ''] as const,
     queryFn: () => poApi.getPoHistory(poRef!),
     enabled: Boolean(poRef) && enabled,
+  })
+}
+
+export function useBillsQuery(params: BillQueryParams = {}) {
+  const normalized: BillQueryParams = {
+    page: params.page ?? 1,
+    per_page: params.per_page,
+    search: params.search?.trim() || undefined,
+    p_po_bill_payment_status:
+      params.p_po_bill_payment_status &&
+      params.p_po_bill_payment_status !== 'all'
+        ? params.p_po_bill_payment_status
+        : undefined,
+  }
+
+  return useQuery({
+    queryKey: PO_QUERY_KEYS.billList(normalized),
+    queryFn: ({ signal }) => poApi.getBills(normalized, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useBillDetailQuery(id: string | number | undefined | null) {
+  return useQuery({
+    queryKey: PO_QUERY_KEYS.billDetail(id ?? ''),
+    queryFn: ({ signal }) => poApi.getBillById(id!, signal),
+    enabled: Boolean(id),
+  })
+}
+
+export function useUpdateBillMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string | number
+      payload: UpdateBillPayload
+    }) => poApi.updateBill(id, payload),
+    onSuccess: (_, { id }) => {
+      invalidatePoRelated(queryClient)
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.billDetail(id) })
+    },
+  })
+}
+
+export function useUpdateBillStatusMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string | number
+      payload: UpdateBillStatusPayload
+    }) => poApi.updateBillStatus(id, payload),
+    onSuccess: (_, { id }) => {
+      invalidatePoRelated(queryClient)
+      queryClient.invalidateQueries({ queryKey: PO_QUERY_KEYS.billDetail(id) })
+    },
+  })
+}
+
+export function useDeleteBillMutation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string | number) => poApi.deleteBill(id),
+    onSuccess: (_, id) => {
+      invalidatePoRelated(queryClient)
+      queryClient.removeQueries({ queryKey: PO_QUERY_KEYS.billDetail(id) })
+    },
   })
 }

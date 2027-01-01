@@ -47,10 +47,14 @@ export interface SummaryProductItem {
   product_id: number | string
   product_name: string
   quantity: number
+  remarks?: string
 }
 
 function groupProductsByName(subs: ProjectSubItem[] = []): SummaryProductItem[] {
-  const grouped = new Map<string, SummaryProductItem>()
+  const grouped = new Map<
+    string,
+    { item: SummaryProductItem; notes: string[]; seenNotes: Set<string> }
+  >()
 
   for (const item of subs) {
     const rawName = String(item?.product_name ?? '').trim()
@@ -64,20 +68,38 @@ function groupProductsByName(subs: ProjectSubItem[] = []): SummaryProductItem[] 
           item?.sub_quantity ??
           item?.quantity,
       ) || 0
+    const note = String(item?.quotation_sub_notes ?? '').trim()
 
     const existing = grouped.get(key)
     if (existing) {
-      existing.quantity += qty
+      existing.item.quantity += qty
+      if (note && !existing.seenNotes.has(note.toLowerCase())) {
+        existing.seenNotes.add(note.toLowerCase())
+        existing.notes.push(note)
+      }
     } else {
+      const seenNotes = new Set<string>()
+      const notes: string[] = []
+      if (note) {
+        seenNotes.add(note.toLowerCase())
+        notes.push(note)
+      }
       grouped.set(key, {
-        product_id: productId,
-        product_name: productName,
-        quantity: qty,
+        item: {
+          product_id: productId,
+          product_name: productName,
+          quantity: qty,
+        },
+        notes,
+        seenNotes,
       })
     }
   }
 
-  return Array.from(grouped.values())
+  return Array.from(grouped.values(), ({ item, notes }) => ({
+    ...item,
+    remarks: notes.join(', '),
+  }))
 }
 
 export function ProjectSummaryPage() {

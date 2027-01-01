@@ -69,6 +69,7 @@ interface SummaryProductState {
   product_id: number | string
   product_name: string
   quantity: number
+  remarks?: string
 }
 
 interface PoFormLocationState {
@@ -102,6 +103,10 @@ interface GstSplit {
 
 function roundToTwo(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
+}
+
+function sanitizeNumberInput(value: string): string {
+  return value.replace(/\D/g, '')
 }
 
 function computeGstSplit(
@@ -175,12 +180,15 @@ function buildRowsFromSummary(items: SummaryProductState[]): SubRowForm[] {
     saved_sgst: 0,
     saved_igst: 0,
     po_sub_purchase_rate: null,
-    po_sub_remarks: '',
+    po_sub_remarks: item.remarks ?? '',
   }))
 }
 
 function buildRowsFromRevSubs(subs: ProjectSubItem[] = []): SubRowForm[] {
-  const grouped = new Map<string, SummaryProductState>()
+  const grouped = new Map<
+    string,
+    { item: SummaryProductState; notes: string[]; seenNotes: Set<string> }
+  >()
   for (const item of subs) {
     const rawName = String(item?.product_name ?? '').trim()
     const productName = rawName || '—'
@@ -193,18 +201,38 @@ function buildRowsFromRevSubs(subs: ProjectSubItem[] = []): SubRowForm[] {
           item?.sub_quantity ??
           item?.quantity,
       ) || 0
+    const note = String(item?.quotation_sub_notes ?? '').trim()
     const existing = grouped.get(key)
     if (existing) {
-      existing.quantity += qty
+      existing.item.quantity += qty
+      if (note && !existing.seenNotes.has(note.toLowerCase())) {
+        existing.seenNotes.add(note.toLowerCase())
+        existing.notes.push(note)
+      }
     } else {
+      const seenNotes = new Set<string>()
+      const notes: string[] = []
+      if (note) {
+        seenNotes.add(note.toLowerCase())
+        notes.push(note)
+      }
       grouped.set(key, {
-        product_id: productId,
-        product_name: productName,
-        quantity: qty,
+        item: {
+          product_id: productId,
+          product_name: productName,
+          quantity: qty,
+        },
+        notes,
+        seenNotes,
       })
     }
   }
-  return buildRowsFromSummary(Array.from(grouped.values()))
+  return buildRowsFromSummary(
+    Array.from(grouped.values(), ({ item, notes }) => ({
+      ...item,
+      remarks: notes.join(', '),
+    })),
+  )
 }
 
 function buildRowsFromPo(po: PoRecord): SubRowForm[] {
@@ -242,6 +270,8 @@ interface PoFormInnerProps {
   initialDate: string
   initialVendorId: string
   initialVendorState: string
+  initialVendorDiscount: string
+  initialVendorDueDays: string
   initialRemarks: string
   initialStatus: PoStatus
   projectRef: string
@@ -256,6 +286,8 @@ function PoFormInner({
   initialDate,
   initialVendorId,
   initialVendorState,
+  initialVendorDiscount,
+  initialVendorDueDays,
   initialRemarks,
   initialStatus,
   projectRef,
@@ -266,6 +298,8 @@ function PoFormInner({
   const navigate = useNavigate()
   const [poDate, setPoDate] = useState(initialDate)
   const [vendorId, setVendorId] = useState(initialVendorId)
+  const [vendorDiscount, setVendorDiscount] = useState(initialVendorDiscount)
+  const [vendorDueDays, setVendorDueDays] = useState(initialVendorDueDays)
   const [remarks, setRemarks] = useState(initialRemarks)
   const [poStatus, setPoStatus] = useState<PoStatus>(initialStatus)
   const [subs, setSubs] = useState<SubRowForm[]>(initialSubs)
@@ -393,6 +427,23 @@ function PoFormInner({
       toast.error('Please select a vendor.')
       return
     }
+    const trimmedDiscount = vendorDiscount.trim()
+    if (
+      trimmedDiscount !== '' &&
+      (!isWholeNumberQty(trimmedDiscount) || Number(trimmedDiscount) > 100)
+    ) {
+      toast.error(
+        'Discount percentage must be a whole number between 0 and 100.',
+      )
+      document.getElementById('po_vendor_discount')?.focus()
+      return
+    }
+    const trimmedDueDays = vendorDueDays.trim()
+    if (trimmedDueDays !== '' && !isWholeNumberQty(trimmedDueDays)) {
+      toast.error('Due days must be a whole number.')
+      document.getElementById('po_vendor_due_days')?.focus()
+      return
+    }
     if (isEdit && poStatus === 'Received' && !canMarkReceived) {
       toast.error(
         'All ordered quantities must be received before marking PO as Received.',
@@ -445,6 +496,17 @@ function PoFormInner({
       }
     }
 
+    const orderedSubs = subs.filter(
+      (row) =>
+        row.po_sub_isOrder &&
+        String(row.po_sub_product_id ?? '').trim() !== '' &&
+        Number(row.po_sub_order_qnty) > 0,
+    )
+    if (orderedSubs.length === 0) {
+      toast.error('Select at least one item to order.')
+      return
+    }
+
     try {
       if (isEdit && poId) {
         const res = await updateMutation.mutateAsync({
@@ -452,9 +514,11 @@ function PoFormInner({
           payload: {
             po_date: poDate,
             po_vendor_id: vendorId,
+            po_vendor_discount: trimmedDiscount || '0',
+            po_vendor_due_days: trimmedDueDays || '0',
             po_remarks: remarks.trim(),
             po_status: poStatus,
-            subs: subs.map((row) => ({
+            subs: orderedSubs.map((row) => ({
               ...(row.id !== undefined ? { id: row.id } : {}),
               ...buildSubPayload(row),
               po_sub_status: row.po_sub_status,
@@ -473,8 +537,10 @@ function PoFormInner({
           project_ref: projectRef,
           project_ref_rev: projectRefRev,
           po_vendor_id: vendorId,
+          po_vendor_discount: trimmedDiscount || '0',
+          po_vendor_due_days: trimmedDueDays || '0',
           po_remarks: remarks.trim(),
-          subs: subs.map((row) => buildSubPayload(row)),
+          subs: orderedSubs.map((row) => buildSubPayload(row)),
         })
         if (!isApiSuccess(res)) {
           toast.error(getApiMessage(res, 'Failed to create PO.'))
@@ -508,7 +574,13 @@ function PoFormInner({
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <CardContent
+            className={`grid gap-4 sm:grid-cols-2 ${
+              isEdit
+                ? 'lg:grid-cols-[1fr_1.5fr_0.9fr_0.75fr_0.75fr]'
+                : 'lg:grid-cols-[1fr_1.5fr_0.75fr_0.75fr]'
+            }`}
+          >
             <div className="space-y-1.5">
               <Label htmlFor="po_date">
                 PO Date <span className="text-destructive">*</span>
@@ -530,7 +602,30 @@ function PoFormInner({
               <SearchableSelect
                 items={vendorOptions}
                 value={vendorId}
-                onValueChange={(val) => setVendorId(val ?? '')}
+                onValueChange={(val) => {
+                  const nextVendorId = val ?? ''
+                  setVendorId(nextVendorId)
+                  const picked = vendors.find(
+                    (v) => String(v.id) === nextVendorId,
+                  )
+                  if (picked) {
+                    setVendorDiscount(
+                      picked.vendor_discount !== null &&
+                        picked.vendor_discount !== undefined
+                        ? String(picked.vendor_discount)
+                        : '0',
+                    )
+                    setVendorDueDays(
+                      picked.vendor_due_days !== null &&
+                        picked.vendor_due_days !== undefined
+                        ? String(picked.vendor_due_days)
+                        : '0',
+                    )
+                  } else {
+                    setVendorDiscount('')
+                    setVendorDueDays('')
+                  }
+                }}
                 placeholder={
                   vendorsLoading ? 'Loading vendors...' : 'Select active vendor'
                 }
@@ -563,7 +658,35 @@ function PoFormInner({
               </div>
             ) : null}
 
-            <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="po_vendor_discount">Discount (%)</Label>
+              <Input
+                id="po_vendor_discount"
+                type="text"
+                inputMode="numeric"
+                value={vendorDiscount}
+                onChange={(e) =>
+                  setVendorDiscount(sanitizeNumberInput(e.target.value))
+                }
+                placeholder="0"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="po_vendor_due_days">Due Days</Label>
+              <Input
+                id="po_vendor_due_days"
+                type="text"
+                inputMode="numeric"
+                value={vendorDueDays}
+                onChange={(e) =>
+                  setVendorDueDays(sanitizeNumberInput(e.target.value))
+                }
+                placeholder="0"
+              />
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2 lg:col-span-full">
               <Label htmlFor="po_remarks">Remarks</Label>
               <Textarea
                 id="po_remarks"
@@ -612,7 +735,7 @@ function PoFormInner({
                       <TableHead className="w-32 text-right">
                         Purchase Amount
                       </TableHead>
-                      <TableHead className="w-44">Remarks</TableHead>
+                      <TableHead className="min-w-48">Remarks</TableHead>
                       {isEdit ? (
                         <>
                           <TableHead className="w-32">Sub Status</TableHead>
@@ -705,8 +828,7 @@ function PoFormInner({
                             {formatAmount(purchaseAmount)}
                           </TableCell>
                           <TableCell>
-                            <Input
-                              type="text"
+                            <Textarea
                               value={row.po_sub_remarks}
                               onChange={(e) =>
                                 updateRow(row.key, {
@@ -715,7 +837,8 @@ function PoFormInner({
                               }
                               placeholder="Remarks"
                               maxLength={255}
-                              className="h-9 w-36 sm:w-40"
+                              rows={2}
+                              className="min-h-12 w-48 min-w-48 resize-y text-sm sm:w-56"
                               aria-label={`Remarks for ${row.product_name}`}
                             />
                           </TableCell>
@@ -883,6 +1006,20 @@ export function PoFormPage() {
               : ''
           }
           initialVendorState={isEdit ? po?.vendor_state ?? '' : ''}
+          initialVendorDiscount={
+            isEdit &&
+            po?.po_vendor_discount !== null &&
+            po?.po_vendor_discount !== undefined
+              ? String(po.po_vendor_discount)
+              : ''
+          }
+          initialVendorDueDays={
+            isEdit &&
+            po?.po_vendor_due_days !== null &&
+            po?.po_vendor_due_days !== undefined
+              ? String(po.po_vendor_due_days)
+              : ''
+          }
           initialRemarks={isEdit ? po?.po_remarks ?? '' : ''}
           initialStatus={
             isEdit

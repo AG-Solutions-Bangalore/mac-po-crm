@@ -341,6 +341,8 @@ export function VendorsPage() {
                       <TableHead>Vendor</TableHead>
                       <TableHead>Contact</TableHead>
                       <TableHead>State</TableHead>
+                      <TableHead className="text-right">Discount (%)</TableHead>
+                      <TableHead className="text-right">Due Days</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -388,6 +390,20 @@ export function VendorsPage() {
                         </TableCell>
                         <TableCell className="text-sm text-foreground">
                           {vendor.vendor_state || '—'}
+                        </TableCell>
+                        <TableCell className="text-right text-sm tabular-nums text-foreground">
+                          {vendor.vendor_discount !== null &&
+                          vendor.vendor_discount !== undefined &&
+                          String(vendor.vendor_discount).trim() !== ''
+                            ? vendor.vendor_discount
+                            : '—'}
+                        </TableCell>
+                        <TableCell className="text-right text-sm tabular-nums text-foreground">
+                          {vendor.vendor_due_days !== null &&
+                          vendor.vendor_due_days !== undefined &&
+                          String(vendor.vendor_due_days).trim() !== ''
+                            ? vendor.vendor_due_days
+                            : '—'}
                         </TableCell>
                         <TableCell>
                           <VendorStatusToggle
