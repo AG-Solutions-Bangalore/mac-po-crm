@@ -4,12 +4,16 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import type { ProductRecord } from '@/types/product'
 import { ProductListTable } from './components/ProductListTable'
+import { ProductRateDialog } from './components/ProductRateDialog'
 import { useProductsQuery } from './hooks/useProducts'
 
 export function ProductsPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const [rateProduct, setRateProduct] = useState<ProductRecord | null>(null)
+  const [rateOpen, setRateOpen] = useState(false)
   const debouncedSearch = useDebouncedValue(search, 280)
 
   const productsQuery = useProductsQuery({
@@ -54,9 +58,20 @@ export function ProductsPage() {
               setPage(1)
             }}
             onPageChange={setPage}
+            onEditRate={(product) => {
+              setRateProduct(product)
+              setRateOpen(true)
+            }}
           />
         </CardContent>
       </Card>
+
+      <ProductRateDialog
+        key={`${rateProduct?.id ?? 'none'}-${rateOpen ? 'open' : 'closed'}`}
+        open={rateOpen}
+        onOpenChange={setRateOpen}
+        product={rateProduct}
+      />
     </div>
   )
 }

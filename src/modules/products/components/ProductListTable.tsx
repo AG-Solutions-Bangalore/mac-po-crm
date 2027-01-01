@@ -3,6 +3,8 @@ import {
   ChevronRight,
   Loader2,
   Package,
+  Pencil,
+  Plus,
   Search,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,6 +32,7 @@ interface ProductListTableProps {
   search: string
   onSearchChange: (value: string) => void
   onPageChange: (page: number) => void
+  onEditRate: (product: ProductRecord) => void
 }
 
 function formatPurchaseRate(value: unknown): string {
@@ -95,6 +98,7 @@ export function ProductListTable({
   search,
   onSearchChange,
   onPageChange,
+  onEditRate,
 }: ProductListTableProps) {
   const items = data?.items ?? []
   const currentPage = data?.currentPage ?? 1
@@ -159,6 +163,7 @@ export function ProductListTable({
                   <TableHead className="text-right">Warranty</TableHead>
                   <TableHead className="text-right">Purchase Rate</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -228,6 +233,29 @@ export function ProductListTable({
                         <ProductStatusBadge
                           status={product.product_status}
                         />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onEditRate(product)}
+                          className="gap-1.5 whitespace-nowrap"
+                          aria-label={`${
+                            Number(product.product_purchase_price) > 0
+                              ? 'Edit'
+                              : 'Add'
+                          } rate for ${displayName}`}
+                        >
+                          {Number(product.product_purchase_price) > 0 ? (
+                            <Pencil className="size-3.5" />
+                          ) : (
+                            <Plus className="size-3.5" />
+                          )}
+                          {Number(product.product_purchase_price) > 0
+                            ? 'Edit Rate'
+                            : 'Add Rate'}
+                        </Button>
                       </TableCell>
                     </TableRow>
                   )
