@@ -48,7 +48,14 @@ interface PoReceiveDialogProps {
 
 function buildReceiveRows(subs: PoSubRecord[] = []): ReceiveRow[] {
   return subs
-    .filter((sub) => sub.id !== undefined)
+    .filter((sub) => {
+      if (sub.id === undefined) return false
+      const isOrdered =
+        sub.po_sub_isOrder === 1 ||
+        sub.po_sub_isOrder === true ||
+        String(sub.po_sub_isOrder) === '1'
+      return isOrdered && (Number(sub.po_sub_order_qnty) || 0) > 0
+    })
     .map((sub) => {
       const isReceived =
         sub.po_sub_isReceived === 1 ||
