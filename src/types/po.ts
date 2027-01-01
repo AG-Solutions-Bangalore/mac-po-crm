@@ -4,6 +4,8 @@ export interface ActiveVendorOption {
   id: number | string
   vendor_name: string
   vendor_state?: string | null
+  vendor_discount?: number | string | null
+  vendor_due_days?: number | string | null
 }
 
 export interface PoProductCatalogItem {
@@ -125,6 +127,8 @@ export interface CreatePoPayload {
   project_ref: string
   project_ref_rev: string
   po_vendor_id: number | string
+  po_vendor_discount?: number | string
+  po_vendor_due_days?: number | string
   po_remarks?: string
   subs: CreatePoSubPayload[]
 }
@@ -137,6 +141,8 @@ export interface UpdatePoSubPayload extends CreatePoSubPayload {
 export interface UpdatePoPayload {
   po_date: string
   po_vendor_id: number | string
+  po_vendor_discount?: number | string
+  po_vendor_due_days?: number | string
   po_remarks?: string
   po_status: PoStatus
   subs: UpdatePoSubPayload[]
