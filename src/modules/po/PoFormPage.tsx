@@ -69,6 +69,7 @@ interface SummaryProductState {
   product_id: number | string
   product_name: string
   quantity: number
+  remarks?: string
 }
 
 interface PoFormLocationState {
@@ -175,12 +176,15 @@ function buildRowsFromSummary(items: SummaryProductState[]): SubRowForm[] {
     saved_sgst: 0,
     saved_igst: 0,
     po_sub_purchase_rate: null,
-    po_sub_remarks: '',
+    po_sub_remarks: item.remarks ?? '',
   }))
 }
 
 function buildRowsFromRevSubs(subs: ProjectSubItem[] = []): SubRowForm[] {
-  const grouped = new Map<string, SummaryProductState>()
+  const grouped = new Map<
+    string,
+    { item: SummaryProductState; notes: string[]; seenNotes: Set<string> }
+  >()
   for (const item of subs) {
     const rawName = String(item?.product_name ?? '').trim()
     const productName = rawName || '—'
@@ -193,18 +197,38 @@ function buildRowsFromRevSubs(subs: ProjectSubItem[] = []): SubRowForm[] {
           item?.sub_quantity ??
           item?.quantity,
       ) || 0
+    const note = String(item?.quotation_sub_notes ?? '').trim()
     const existing = grouped.get(key)
     if (existing) {
-      existing.quantity += qty
+      existing.item.quantity += qty
+      if (note && !existing.seenNotes.has(note.toLowerCase())) {
+        existing.seenNotes.add(note.toLowerCase())
+        existing.notes.push(note)
+      }
     } else {
+      const seenNotes = new Set<string>()
+      const notes: string[] = []
+      if (note) {
+        seenNotes.add(note.toLowerCase())
+        notes.push(note)
+      }
       grouped.set(key, {
-        product_id: productId,
-        product_name: productName,
-        quantity: qty,
+        item: {
+          product_id: productId,
+          product_name: productName,
+          quantity: qty,
+        },
+        notes,
+        seenNotes,
       })
     }
   }
-  return buildRowsFromSummary(Array.from(grouped.values()))
+  return buildRowsFromSummary(
+    Array.from(grouped.values(), ({ item, notes }) => ({
+      ...item,
+      remarks: notes.join(', '),
+    })),
+  )
 }
 
 function buildRowsFromPo(po: PoRecord): SubRowForm[] {
@@ -612,7 +636,7 @@ function PoFormInner({
                       <TableHead className="w-32 text-right">
                         Purchase Amount
                       </TableHead>
-                      <TableHead className="w-44">Remarks</TableHead>
+                      <TableHead className="min-w-48">Remarks</TableHead>
                       {isEdit ? (
                         <>
                           <TableHead className="w-32">Sub Status</TableHead>
@@ -705,8 +729,7 @@ function PoFormInner({
                             {formatAmount(purchaseAmount)}
                           </TableCell>
                           <TableCell>
-                            <Input
-                              type="text"
+                            <Textarea
                               value={row.po_sub_remarks}
                               onChange={(e) =>
                                 updateRow(row.key, {
@@ -715,7 +738,8 @@ function PoFormInner({
                               }
                               placeholder="Remarks"
                               maxLength={255}
-                              className="h-9 w-36 sm:w-40"
+                              rows={2}
+                              className="min-h-12 w-48 min-w-48 resize-y text-sm sm:w-56"
                               aria-label={`Remarks for ${row.product_name}`}
                             />
                           </TableCell>
