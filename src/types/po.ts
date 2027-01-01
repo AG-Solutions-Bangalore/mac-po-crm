@@ -68,6 +68,8 @@ export interface PoRecord {
   project_ref?: string | null
   project_ref_rev?: string | null
   po_vendor_id?: number | string | null
+  po_vendor_discount?: number | string | null
+  po_vendor_due_days?: number | string | null
   vendor_id?: number | string | null
   vendor_name?: string | null
   vendor_state?: string | null

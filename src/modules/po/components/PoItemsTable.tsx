@@ -107,6 +107,14 @@ export function PoItemsTable({ po }: { po: PoRecord }) {
         <dl className="ml-auto grid max-w-sm grid-cols-2 gap-y-1 text-sm tabular-nums">
           <dt>Subtotal</dt>
           <dd className="text-right">{formatSlipAmount(slip.subTotal)}</dd>
+          {slip.discountRate > 0 ? (
+            <>
+              <dt>{slip.discountLabel}</dt>
+              <dd className="text-right">-{formatSlipAmount(slip.discountAmount)}</dd>
+              <dt>Taxable Amount</dt>
+              <dd className="text-right">{formatSlipAmount(slip.taxableAmount)}</dd>
+            </>
+          ) : null}
           {taxes.map(([label, , , total]) => (
             <div key={label} className="contents">
               <dt>{label}</dt>

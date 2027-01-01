@@ -394,6 +394,26 @@ export function PoPurchaseSlipPage() {
                     {formatSlipAmount(slip.subTotal)}
                   </span>
                 </div>
+                {slip.discountRate > 0 ? (
+                  <>
+                    <div className="flex items-baseline justify-between gap-4">
+                      <span className="flex-1 text-right text-slate-700">
+                        {slip.discountLabel}
+                      </span>
+                      <span className="w-24 text-right tabular-nums text-slate-900">
+                        -{formatSlipAmount(slip.discountAmount)}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-4">
+                      <span className="flex-1 text-right text-slate-700">
+                        Taxable Amount
+                      </span>
+                      <span className="w-24 text-right tabular-nums text-slate-900">
+                        {formatSlipAmount(slip.taxableAmount)}
+                      </span>
+                    </div>
+                  </>
+                ) : null}
                 {[
                   [slip.cgstLabel, slip.cgstTotal],
                   [slip.sgstLabel, slip.sgstTotal],
