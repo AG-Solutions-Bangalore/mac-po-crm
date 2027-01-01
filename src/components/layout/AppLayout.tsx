@@ -33,6 +33,7 @@ import {
   LogOut,
   Menu,
   Package,
+  Receipt,
   Search,
   Truck,
   Warehouse,
@@ -77,6 +78,12 @@ const NAV_ITEMS = [
     to: '/po',
     icon: ClipboardList,
     prefetch: () => import('@/modules/po/PoListPage'),
+  },
+  {
+    label: 'Payment Pending',
+    to: '/payment-pending',
+    icon: Receipt,
+    prefetch: () => import('@/modules/po/PaymentPendingPage'),
   },
   {
     label: 'DC',

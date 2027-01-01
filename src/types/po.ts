@@ -1,5 +1,53 @@
 export type PoStatus = 'Pending' | 'Received' | 'Cancel'
 
+export type BillPaymentStatus = 'Pending' | 'Paid' | 'Cancel'
+
+export interface PoBillRecord {
+  id: number | string
+  po_sub_id?: number | string | null
+  po_id?: number | string | null
+  po_ref?: string | null
+  po_no?: string | null
+  po_date?: string | null
+  year?: string | null
+  vendor_name?: string | null
+  product_name?: string | null
+  project_ref?: string | null
+  p_po_bill_no?: string | null
+  p_po_bill_date?: string | null
+  p_po_bill_amount?: number | string | null
+  p_po_bill_payment_status?: string | null
+  [key: string]: unknown
+}
+
+export interface BillQueryParams {
+  page?: number
+  per_page?: number
+  search?: string
+  p_po_bill_payment_status?: string
+}
+
+export interface PaginatedBillResponse {
+  items: PoBillRecord[]
+  currentPage: number
+  lastPage: number
+  perPage: number
+  total: number
+  from: number
+  to: number
+}
+
+export interface UpdateBillPayload {
+  p_po_bill_no: string
+  p_po_bill_date: string
+  p_po_bill_amount: number
+  p_po_bill_payment_status: BillPaymentStatus
+}
+
+export interface UpdateBillStatusPayload {
+  p_po_bill_payment_status: BillPaymentStatus
+}
+
 export interface ActiveVendorOption {
   id: number | string
   vendor_name: string
@@ -32,6 +80,7 @@ export interface PoSubRecord {
   po_sub_purchase_amount?: number | string | null
   po_sub_remarks?: string | null
   po_sub_status?: string | null
+  bill?: PoBillRecord[]
   [key: string]: unknown
 }
 
@@ -156,6 +205,9 @@ export interface UpdatePoReceivedSubPayload {
   id: number | string
   po_sub_isReceived: 0 | 1
   po_sub_received_qnty: number
+  p_po_bill_no?: string
+  p_po_bill_date?: string
+  p_po_bill_amount?: number
 }
 
 export interface PoHistoryRecord {

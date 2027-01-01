@@ -63,6 +63,11 @@ const PoPurchaseSlipPage = lazy(() =>
     default: m.PoPurchaseSlipPage,
   })),
 )
+const PaymentPendingPage = lazy(() =>
+  import('@/modules/po/PaymentPendingPage').then((m) => ({
+    default: m.PaymentPendingPage,
+  })),
+)
 const DcListPage = lazy(() =>
   import('@/modules/dc/DcListPage').then((m) => ({
     default: m.DcListPage,
@@ -170,6 +175,10 @@ export function App() {
                       <Route
                         path="po/:id/slip"
                         element={<PoPurchaseSlipPage />}
+                      />
+                      <Route
+                        path="payment-pending"
+                        element={<PaymentPendingPage />}
                       />
                       <Route path="dc" element={<DcListPage />} />
                       <Route path="dc/create" element={<DcFormPage />} />
